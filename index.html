@@ -146,12 +146,17 @@
         </div>
 
         <!-- ACCIONES DE ESTADO -->
-        <div class="pt-3 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
-          <button type="button" onclick="guardarResultado('En pista')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Marcar En Pista</button>
-          <button type="button" onclick="guardarResultado('NP')" class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">NP</button>
-          <button type="button" onclick="guardarResultado('Eliminado')" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Eliminado</button>
-          <button type="button" onclick="guardarResultado('Retirado')" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Retirado</button>
-          <button type="button" onclick="guardarResultado('Finalizado')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-5 py-2 rounded-lg shadow-lg">Guardar y Clasificar</button>
+        <div class="pt-3 border-t border-slate-800 flex flex-wrap gap-2 justify-between items-center">
+          <button type="button" onclick="resetearBinomioAPendiente()" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-xs font-semibold px-3.5 py-2 rounded-lg">
+            Resetear a Pendiente
+          </button>
+          <div class="flex flex-wrap gap-2 justify-end">
+            <button type="button" onclick="guardarResultado('En pista')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Marcar En Pista</button>
+            <button type="button" onclick="guardarResultado('NP')" class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">NP</button>
+            <button type="button" onclick="guardarResultado('Eliminado')" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Eliminado</button>
+            <button type="button" onclick="guardarResultado('Retirado')" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Retirado</button>
+            <button type="button" onclick="guardarResultado('Finalizado')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-5 py-2 rounded-lg shadow-lg">Guardar y Clasificar</button>
+          </div>
         </div>
       </div>
     </section>
@@ -250,22 +255,7 @@
 
       select.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
       select.value = pruebaSeleccionada;
-      document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`;
-      rellenarPruebaPorDefectoNuevo();
-    }
-
-    function obtenerRegistrosFiltrados() {
-      if (!pruebaSeleccionada) {
-        return [];
-      }
-      const claveActiva = normalizarPrueba(pruebaSeleccionada);
-      return registros.filter(r => normalizarPrueba(r.prueba) === claveActiva);
-    }
-
-    function cambiarPrueba() {
-      pruebaSeleccionada = document.getElementById('select-prueba').value;
-      document.getElementById('badge-prueba-activa').textContent =
-        pruebaSeleccionada ? `Prueba ${pruebaSeleccionada}` : 'Sin pruebas';
+      document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`; rellenarPruebaPorDefectoNuevo(); }  function obtenerRegistrosFiltrados() { if (!pruebaSeleccionada) { return []; } const claveActiva = normalizarPrueba(pruebaSeleccionada); return registros.filter(r => normalizarPrueba(r.prueba) === claveActiva); }  function cambiarPrueba() { pruebaSeleccionada = document.getElementById('select-prueba').value; document.getElementById('badge-prueba-activa').textContent = pruebaSeleccionada ? `Prueba ${pruebaSeleccionada}` : 'Sin pruebas';
       document.getElementById('nuevo-prueba').value = pruebaSeleccionada;
       document.getElementById('nuevo-orden').value = '';
       renderizarTabla();
@@ -419,12 +409,38 @@
       cargarDatosBinomio();
     }
 
+    async function resetearBinomioAPendiente() {
+      const id = document.getElementById('select-binomio').value;
+      const r = registros.find(item => String(item.id) === String(id));
+      if (!r) return;
+
+      const confirmado = confirm(`¿Limpiar puntos y tiempos de #${r.orden_salida} - ${r.jinete} (${r.caballo}) para que vuelva a salir en estado Pendiente?`);
+      if (!confirmado) return;
+
+      const { error } = await db.from('resultados').update({
+        estado: 'Pendiente',
+        puntos_obstaculos: 0,
+        puntos_tiempo: 0,
+        puntos: 0,
+        tiempo: 0
+      }).eq('id', id);
+
+      if (error) {
+        alert('Error al resetear a Pendiente: ' + error.message);
+        return;
+      }
+
+      await cargarDatos();
+      document.getElementById('select-binomio').value = id;
+      cargarDatosBinomio();
+    }
+
     async function eliminarParticipante() {
       const id = document.getElementById('select-binomio').value;
       const r = registros.find(item => String(item.id) === String(id));
       if (!r) return;
 
-      const confirmado = confirm(`¿Eliminar a #${r.orden_salida} - ${r.jinete} (${r.caballo}) de la prueba ${r.prueba}?`);
+      const confirmado = confirm(`¿Eliminar a #${r.orden_salida} -${r.jinete} (${r.caballo}) de la prueba${r.prueba}?`);
       if (!confirmado) return;
 
       const { error } = await db.from('resultados').delete().eq('id', id);
@@ -507,7 +523,7 @@
             <td class="py-3 px-2 text-center font-mono text-slate-400 text-xs">${r.orden_salida}</td>
             <td class="py-3 px-3"><div class="font-semibold text-white">${r.jinete}</div><div class="text-xs text-slate-400">${r.caballo}</div></td>
             <td class="py-3 px-3 hidden sm:table-cell text-slate-400 text-xs">${r.club || '-'}</td>
-            <td class="py-3 px-2 text-right font-mono text-xs text-slate-400">${r.puntos_obstaculos} / ${r.puntos_tiempo}</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-slate-400">${r.puntos_obstaculos} /${r.puntos_tiempo}</td>
             <td class="py-3 px-3 text-right font-mono font-bold text-base ${tot === 0 ? 'text-emerald-400' : 'text-amber-400'}">${tot}</td>
             <td class="py-3 px-3 text-right font-mono text-slate-200">${Number(r.tiempo).toFixed(2)}s</td>
           </tr>`;
@@ -524,7 +540,7 @@
               <div class="text-xs text-slate-400">${r.caballo}</div>
             </td>
             <td class="py-3 px-3 hidden sm:table-cell text-slate-400 text-xs">${r.club || '-'}</td>
-            <td class="py-3 px-2 text-right font-mono text-xs text-slate-400">${r.puntos_obstaculos} / ${r.puntos_tiempo}</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-slate-400">${r.puntos_obstaculos} /${r.puntos_tiempo}</td>
             <td class="py-3 px-3 text-right font-mono font-bold text-base text-slate-300">${tot}</td>
             <td class="py-3 px-3 text-right font-mono text-slate-300">${Number(r.tiempo).toFixed(2)}s</td>
           </tr>`;
@@ -537,197 +553,4 @@
           <tr class="opacity-70 bg-rose-950/10 fila-transicion">
             <td class="py-3 px-3 text-center font-mono text-xs font-bold text-rose-400">${etiqueta}</td>
             <td class="py-3 px-2 text-center font-mono text-slate-500 text-xs">${r.orden_salida}</td>
-            <td class="py-3 px-3"><div class="font-medium text-slate-300">${r.jinete}</div><div class="text-xs text-slate-500">${r.caballo}</div></td>
-            <td class="py-3 px-3 hidden sm:table-cell text-slate-500 text-xs">${r.club || '-'}</td>
-            <td class="py-3 px-2 text-right text-xs text-slate-500">-</td>
-            <td class="py-3 px-3 text-right font-mono text-xs text-rose-400">${textoEstado}</td>
-            <td class="py-3 px-3 text-right font-mono text-xs text-slate-500">-</td>
-          </tr>`;
-      });
-
-      pendientes.forEach(r => {
-        const badgeFc = r.fuera_de_concurso
-          ? ' <span class="ml-1 text-[10px] font-bold bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">FC</span>'
-          : '';
-        html += `
-          <tr class="opacity-60 fila-transicion">
-            <td class="py-3 px-3 text-center text-xs text-slate-600">-</td>
-            <td class="py-3 px-2 text-center font-mono text-slate-400 text-xs">${r.orden_salida}</td>
-            <td class="py-3 px-3"><div class="text-slate-300">${r.jinete}${badgeFc}</div><div class="text-xs text-slate-500">${r.caballo}</div></td>
-            <td class="py-3 px-3 hidden sm:table-cell text-slate-500 text-xs">${r.club || '-'}</td>
-            <td colspan="3" class="py-3 px-3 text-right text-xs text-slate-500 italic">Pendiente de salida</td>
-          </tr>`;
-      });
-
-      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en esta prueba</td></tr>';
-      actualizarSelectorJuez();
-    }
-
-    function sumarObstaculo(pts) {
-      ptsObstaculosActual += pts;
-      actualizarEtiquetasJuez();
-    }
-
-    function resetearObstaculos() {
-      ptsObstaculosActual = 0;
-      actualizarEtiquetasJuez();
-    }
-
-    function recalcularPenalizacionTiempo() {
-      const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
-      const tc = parseFloat(document.getElementById('input-tc').value) || 75;
-      ptsTiempoActual = tiempo > tc ? Math.ceil(tiempo - tc) : 0;
-      actualizarEtiquetasJuez();
-    }
-
-    function actualizarEtiquetasJuez() {
-      document.getElementById('lbl-pts-obs').textContent = ptsObstaculosActual;
-      document.getElementById('lbl-pts-tmp').textContent = ptsTiempoActual;
-      document.getElementById('lbl-pts-tot').textContent = ptsObstaculosActual + ptsTiempoActual;
-    }
-
-    async function cargarDatos() {
-      const { data, error } = await db.from('resultados').select('*');
-      if (!error && data) {
-        registros = data;
-        renderizarTabla();
-      }
-    }
-
-    db.channel('cambios-resultados')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'resultados' }, () => {
-        if (!guardandoOrden) {
-          cargarDatos();
-        }
-      })
-      .subscribe();
-
-    function limpiarPistaParaSiguiente() {
-      ptsObstaculosActual = 0;
-      ptsTiempoActual = 0;
-      document.getElementById('input-tiempo').value = '';
-      document.getElementById('check-fuera-concurso').checked = false;
-      actualizarEtiquetasJuez();
-    }
-
-    async function guardarResultado(estadoNuevo) {
-      const id = document.getElementById('select-binomio').value;
-      const rActual = registros.find(item => String(item.id) === String(id));
-      const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
-      const ordenFinal = !Number.isNaN(ordenSalida) && ordenSalida > 0
-        ? ordenSalida
-        : Number(rActual?.orden_salida || 1);
-      const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
-      const tc = parseFloat(document.getElementById('input-tc').value) || 75;
-      const fueraConcurso = document.getElementById('check-fuera-concurso').checked;
-
-      const { error } = await db.from('resultados').update({
-        orden_salida: ordenFinal,
-        puntos_obstaculos: estadoNuevo === 'NP' ? 0 : ptsObstaculosActual,
-        puntos_tiempo: estadoNuevo === 'NP' ? 0 : ptsTiempoActual,
-        puntos: estadoNuevo === 'NP' ? 0 : (ptsObstaculosActual + ptsTiempoActual),
-        tiempo: estadoNuevo === 'NP' ? 0 : tiempo,
-        tiempo_concedido: tc,
-        estado: estadoNuevo,
-        fuera_de_concurso: fueraConcurso
-      }).eq('id', id);
-
-      if (error) {
-        alert('Error al guardar: ' + error.message);
-        return;
-      }
-
-      await cargarDatos();
-
-      if (estadoNuevo === 'Finalizado') {
-        const ordenadosPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
-          const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
-          return diff !== 0 ? diff : Number(a.id) - Number(b.id);
-        });
-
-        const idxActual = ordenadosPrueba.findIndex(r => String(r.id) === String(id));
-        const siguiente = idxActual !== -1 && idxActual + 1 < ordenadosPrueba.length
-          ? ordenadosPrueba[idxActual + 1]
-          : null;
-
-        limpiarPistaParaSiguiente();
-
-        if (siguiente) {
-          document.getElementById('select-binomio').value = siguiente.id;
-          cargarDatosBinomio();
-        }
-      }
-    }
-
-    function toggleAuthModal() {
-      document.getElementById('modal-login').classList.toggle('hidden');
-    }
-
-    async function iniciarSesion() {
-      const email = document.getElementById('login-email').value;
-      const password = document.getElementById('login-pass').value;
-      const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) {
-        const errEl = document.getElementById('login-error');
-        errEl.textContent = 'Credenciales incorrectas';
-        errEl.classList.remove('hidden');
-      } else {
-        toggleAuthModal();
-        verificarSesion();
-      }
-    }
-
-    async function cerrarSesion() {
-      await db.auth.signOut();
-      verificarSesion();
-    }
-
-    async function verificarSesion() {
-      const { data: { session } } = await db.auth.getSession();
-      document.getElementById('panel-juez').classList.toggle('hidden', !session);
-      document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
-      if (session) {
-        rellenarPruebaPorDefectoNuevo();
-        cargarDatosBinomio();
-      }
-    }
-
-    function actualizarSelectorJuez() {
-      const select = document.getElementById('select-binomio');
-      const valorPrevio = select.value;
-      const ordenados = [...obtenerRegistrosFiltrados()].sort((a, b) => a.orden_salida - b.orden_salida);
-      select.innerHTML = ordenados.map(r => {
-        const tagFc = r.fuera_de_concurso ? ' · FC' : '';
-        return `<option value="${r.id}">#${r.orden_salida} - ${r.jinete} (${r.caballo}) [${r.estado}${tagFc}]</option>`;
-      }).join('');
-      if (valorPrevio && [...select.options].some(o => o.value === valorPrevio)) {
-        select.value = valorPrevio;
-      }
-    }
-
-    function cargarDatosBinomio() {
-      const id = document.getElementById('select-binomio').value;
-      const r = registros.find(item => String(item.id) === String(id));
-      if (!r) {
-        ptsObstaculosActual = 0;
-        ptsTiempoActual = 0;
-        document.getElementById('input-orden-salida').value = '';
-        document.getElementById('input-tiempo').value = '';
-        document.getElementById('check-fuera-concurso').checked = false;
-        actualizarEtiquetasJuez();
-        return;
-      }
-      ptsObstaculosActual = Number(r.puntos_obstaculos || 0);
-      ptsTiempoActual = Number(r.puntos_tiempo || 0);
-      document.getElementById('input-orden-salida').value = r.orden_salida ?? '';
-      document.getElementById('input-tiempo').value = r.tiempo || '';
-      document.getElementById('input-tc').value = r.tiempo_concedido || 75.00;
-      document.getElementById('check-fuera-concurso').checked = !!r.fuera_de_concurso;
-      actualizarEtiquetasJuez();
-    }
-
-    verificarSesion();
-    cargarDatos();
-  </script>
-</body>
-</html>
+            <td class="py-3 px-3"><div class="font-medium text-slate-300">${r.jinete}</div><div class="text
