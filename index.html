@@ -110,7 +110,7 @@
               <label for="input-orden-salida" class="block text-xs text-slate-400 mb-1">Nº Salida</label>
               <div class="flex gap-1.5">
                 <input type="number" min="1" id="input-orden-salida" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white font-mono" />
-                <button type="button" onclick="actualizarOrdenSalida()" title="Mover binomio y desplazar el resto automáticamente" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-2.5 py-2 rounded-lg">
+                <button type="button" onclick="actualizarOrdenSalida()" title="Mover binomio y reordenar el resto automáticamente" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-2.5 py-2 rounded-lg">
                   Cambiar
                 </button>
               </div>
@@ -202,6 +202,7 @@
     let pruebaSeleccionada = '';
     let ptsObstaculosActual = 0;
     let ptsTiempoActual = 0;
+    let guardandoOrden = false;
 
     function obtenerPruebasDisponibles() {
       const pruebas = [...new Set(
@@ -312,54 +313,49 @@
 
     async function actualizarOrdenSalida() {
       const id = document.getElementById('select-binomio').value;
-      const nuevoOrden = parseInt(document.getElementById('input-orden-salida').value, 10);
-      const binomio = registros.find(item => String(item.id) === String(id));
+      const nuevoOrdenRaw = parseInt(document.getElementById('input-orden-salida').value, 10);
 
-      if (!binomio || Number.isNaN(nuevoOrden) || nuevoOrden < 1) {
+      if (!id || Number.isNaN(nuevoOrdenRaw) || nuevoOrdenRaw < 1) {
         alert('Introduce un número de salida válido.');
         return;
       }
 
-      const ordenAnterior = Number(binomio.orden_salida);
-      if (ordenAnterior === nuevoOrden) return;
+      const listaPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
+        const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
+        return diff !== 0 ? diff : Number(a.id) - Number(b.id);
+      });
 
-      const enMismaPrueba = obtenerRegistrosFiltrados().filter(r => String(r.id) !== String(id));
-      const cambios = [];
+      const indiceActual = listaPrueba.findIndex(r => String(r.id) === String(id));
+      if (indiceActual === -1) return;
 
-      if (nuevoOrden < ordenAnterior) {
-        // Baja de puesto (ej. del 4 al 2): los que estaban entre nuevoOrden y ordenAnterior-1 suben +1
-        enMismaPrueba.forEach(r => {
-          const actual = Number(r.orden_salida);
-          if (actual >= nuevoOrden && actual < ordenAnterior) {
-            cambios.push({ id: r.id, orden_salida: actual + 1 });
+      const [binomioMovido] = listaPrueba.splice(indiceActual, 1);
+      const indiceDestino = Math.max(0, Math.min(listaPrueba.length, nuevoOrdenRaw - 1));
+      listaPrueba.splice(indiceDestino, 0, binomioMovido);
+
+      guardandoOrden = true;
+      try {
+        for (let i = 0; i < listaPrueba.length; i++) {
+          const item = listaPrueba[i];
+          const ordenAsignado = i + 1;
+          if (Number(item.orden_salida) !== ordenAsignado) {
+            const { error } = await db
+              .from('resultados')
+              .update({ orden_salida: ordenAsignado })
+              .eq('id', item.id);
+
+            if (error) {
+              alert('Error al actualizar el orden de salida: ' + error.message);
+              return;
+            }
           }
-        });
-      } else {
-        // Sube de puesto (ej. del 2 al 4): los que estaban entre ordenAnterior+1 y nuevoOrden bajan -1
-        enMismaPrueba.forEach(r => {
-          const actual = Number(r.orden_salida);
-          if (actual > ordenAnterior && actual <= nuevoOrden) {
-            cambios.push({ id: r.id, orden_salida: actual - 1 });
-          }
-        });
-      }
-
-      cambios.push({ id: binomio.id, orden_salida: nuevoOrden });
-
-      for (const item of cambios) {
-        const { error } = await db
-          .from('resultados')
-          .update({ orden_salida: item.orden_salida })
-          .eq('id', item.id);
-
-        if (error) {
-          alert('Error al actualizar el orden de salida: ' + error.message);
-          return;
         }
+      } finally {
+        guardandoOrden = false;
       }
 
       await cargarDatos();
       document.getElementById('select-binomio').value = id;
+      cargarDatosBinomio();
     }
 
     async function eliminarParticipante() {
@@ -539,7 +535,9 @@
 
     db.channel('cambios-resultados')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'resultados' }, () => {
-        cargarDatos();
+        if (!guardandoOrden) {
+          cargarDatos();
+        }
       })
       .subscribe();
 
