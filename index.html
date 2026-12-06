@@ -249,6 +249,11 @@
       return (valor || '').toString().trim().toLowerCase();
     }
 
+    function esEstadoFuera(estado) {
+      const est = normalizarEstado(estado);
+      return est === 'eliminado' || est === 'retirado' || est === 'np';
+    }
+
     function obtenerPruebasDisponibles() {
       const mapaPruebas = new Map();
       registros.forEach(r => {
@@ -581,10 +586,7 @@
         .sort(compararResultados);
 
       const fuera = lista
-        .filter(r => {
-          const est = normalizarEstado(r.estado);
-          return est === 'eliminado' || est === 'retirado' || est === 'np';
-        })
+        .filter(r => esEstadoFuera(r.estado))
         .sort((a, b) => a.orden_salida - b.orden_salida);
 
       const pendientes = lista
@@ -747,6 +749,16 @@
       }
 
       const rActual = registros.find(item => String(item.id) === String(id));
+      const estadoActualNorm = normalizarEstado(rActual?.estado);
+      const yaMarcadoFuera = esEstadoFuera(rActual?.estado);
+
+      // Si el binomio ya está en Eliminado, NP o Retirado y se pulsa "Guardar y Clasificar",
+      // conservamos su estado ELI/NP/RET en vez de sobrescribirlo como Finalizado.
+      const estadoEfectivo = (normalizarEstado(estadoNuevo) === 'finalizado' && yaMarcadoFuera)
+        ? rActual.estado
+        : estadoNuevo;
+
+      const estadoEfectivoNorm = normalizarEstado(estadoEfectivo);
       const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
       const ordenFinal = !Number.isNaN(ordenSalida) && ordenSalida > 0
         ? ordenSalida
@@ -754,7 +766,7 @@
       const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
       const tc = parseFloat(document.getElementById('input-tc').value) || 75;
       const fueraConcurso = document.getElementById('check-fuera-concurso').checked;
-      const esNp = normalizarEstado(estadoNuevo) === 'np';
+      const esNp = estadoEfectivoNorm === 'np';
 
       const { error } = await db.from('resultados').update({
         orden_salida: ordenFinal,
@@ -763,18 +775,18 @@
         puntos: esNp ? 0 : (ptsObstaculosActual + ptsTiempoActual),
         tiempo: esNp ? 0 : tiempo,
         tiempo_concedido: tc,
-        estado: estadoNuevo,
+        estado: estadoEfectivo,
         fuera_de_concurso: fueraConcurso
       }).eq('id', id);
 
       if (error) {
-        alert('Error al guardar estado "' + estadoNuevo + '": ' + error.message);
+        alert('Error al guardar estado "' + estadoEfectivo + '": ' + error.message);
         return;
       }
 
       await cargarDatos();
 
-      if (normalizarEstado(estadoNuevo) === 'finalizado') {
+      if (estadoEfectivoNorm === 'finalizado' || esEstadoFuera(estadoEfectivo)) {
         const ordenadosPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
           const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
           return diff !== 0 ? diff : Number(a.id) - Number(b.id);
