@@ -45,56 +45,100 @@
     </section>
 
     <!-- PANEL PRIVADO DE JUEZ / SECRETARÍA -->
-    <section id="panel-juez" class="hidden bg-slate-900 border border-emerald-500/40 rounded-xl p-4 shadow-xl">
-      <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-2">
+    <section id="panel-juez" class="hidden bg-slate-900 border border-emerald-500/40 rounded-xl p-4 shadow-xl space-y-5">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
         <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400">Panel de Jurado en Pista</h2>
         <button type="button" onclick="cerrarSesion()" class="text-xs text-rose-400 hover:underline">Cerrar sesión</button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Seleccionar Binomio</label>
-          <select id="select-binomio" onchange="cargarDatosBinomio()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+      <!-- AÑADIR PARTICIPANTE AL MOMENTO -->
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400">Añadir participante al momento</h3>
+          <span class="text-[11px] text-slate-500">Se añade en estado Pendiente</span>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Tiempo Realizado (seg)</label>
-            <input type="number" step="0.01" id="input-tiempo" oninput="recalcularPenalizacionTiempo()" placeholder="68.45" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+            <label for="nuevo-prueba" class="block text-[11px] text-slate-400 mb-1">Prueba</label>
+            <input type="text" id="nuevo-prueba" placeholder="1,10" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Tiempo Concedido (TC)</label>
-            <input type="number" step="0.01" id="input-tc" value="75.00" oninput="recalcularPenalizacionTiempo()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 font-mono" />
+            <label for="nuevo-orden" class="block text-[11px] text-slate-400 mb-1">Nº Salida</label>
+            <input type="number" id="nuevo-orden" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono" />
+          </div>
+          <div>
+            <label for="nuevo-jinete" class="block text-[11px] text-slate-400 mb-1">Jinete</label>
+            <input type="text" id="nuevo-jinete" placeholder="Nombre jinete" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
+          </div>
+          <div>
+            <label for="nuevo-caballo" class="block text-[11px] text-slate-400 mb-1">Caballo</label>
+            <input type="text" id="nuevo-caballo" placeholder="Nombre caballo" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="nuevo-club" class="block text-[11px] text-slate-400 mb-1">Club</label>
+            <input type="text" id="nuevo-club" placeholder="CHA" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
           </div>
         </div>
-      </div>
 
-      <!-- OPCION FUERA DE CONCURSO -->
-      <div class="mt-3 flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
-        <input type="checkbox" id="check-fuera-concurso" class="w-4 h-4 rounded accent-amber-500" />
-        <label for="check-fuera-concurso" class="text-xs text-amber-300 font-medium cursor-pointer">
-          Fuera de concurso / Sube de prueba (se registra su resultado pero no opta a clasificación y va al final)
-        </label>
-      </div>
-
-      <!-- BOTONERA RÁPIDA DE PENALIZACIONES -->
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <button type="button" onclick="sumarObstaculo(4)" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-lg">+4 Derribo / 1er Rehúse</button>
-        <button type="button" onclick="resetearObstaculos()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-3 py-2 rounded-lg">Limpiar Obstáculos</button>
-        <div class="ml-auto flex gap-3 text-xs bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 font-mono">
-          <span>Obstáculos: <strong id="lbl-pts-obs" class="text-amber-400">0</strong></span>
-          <span>Tiempo: <strong id="lbl-pts-tmp" class="text-sky-400">0</strong></span>
-          <span>Total: <strong id="lbl-pts-tot" class="text-emerald-400 text-sm">0</strong></span>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <label class="flex items-center gap-2 text-xs text-amber-300 cursor-pointer">
+            <input type="checkbox" id="nuevo-fc" class="w-4 h-4 rounded accent-amber-500" />
+            <span>Entra como Fuera de concurso (FC)</span>
+          </label>
+          <button type="button" onclick="agregarParticipante()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-4 py-2 rounded-lg">
+            + Añadir participante
+          </button>
         </div>
       </div>
 
-      <!-- ACCIONES DE ESTADO -->
-      <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
-        <button type="button" onclick="guardarResultado('En pista')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Marcar En Pista</button>
-        <button type="button" onclick="guardarResultado('NP')" class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">NP</button>
-        <button type="button" onclick="guardarResultado('Eliminado')" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Eliminado</button>
-        <button type="button" onclick="guardarResultado('Retirado')" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Retirado</button>
-        <button type="button" onclick="guardarResultado('Finalizado')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-5 py-2 rounded-lg shadow-lg">Guardar y Clasificar</button>
+      <!-- CONTROL DE BINOMIO EN PISTA -->
+      <div class="space-y-4 pt-1">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Seleccionar Binomio</label>
+            <select id="select-binomio" onchange="cargarDatosBinomio()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Tiempo Realizado (seg)</label>
+              <input type="number" step="0.01" id="input-tiempo" oninput="recalcularPenalizacionTiempo()" placeholder="68.45" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Tiempo Concedido (TC)</label>
+              <input type="number" step="0.01" id="input-tc" value="75.00" oninput="recalcularPenalizacionTiempo()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 font-mono" />
+            </div>
+          </div>
+        </div>
+
+        <!-- OPCION FUERA DE CONCURSO -->
+        <div class="flex items-center gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
+          <input type="checkbox" id="check-fuera-concurso" class="w-4 h-4 rounded accent-amber-500" />
+          <label for="check-fuera-concurso" class="text-xs text-amber-300 font-medium cursor-pointer">
+            Fuera de concurso / Sube de prueba (se registra su resultado pero no opta a clasificación y va al final)
+          </label>
+        </div>
+
+        <!-- BOTONERA RÁPIDA DE PENALIZACIONES -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="sumarObstaculo(4)" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-lg">+4 Derribo / 1er Rehúse</button>
+          <button type="button" onclick="resetearObstaculos()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-3 py-2 rounded-lg">Limpiar Obstáculos</button>
+          <div class="ml-auto flex gap-3 text-xs bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 font-mono">
+            <span>Obstáculos: <strong id="lbl-pts-obs" class="text-amber-400">0</strong></span>
+            <span>Tiempo: <strong id="lbl-pts-tmp" class="text-sky-400">0</strong></span>
+            <span>Total: <strong id="lbl-pts-tot" class="text-emerald-400 text-sm">0</strong></span>
+          </div>
+        </div>
+
+        <!-- ACCIONES DE ESTADO -->
+        <div class="pt-3 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
+          <button type="button" onclick="guardarResultado('En pista')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Marcar En Pista</button>
+          <button type="button" onclick="guardarResultado('NP')" class="bg-amber-700 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">NP</button>
+          <button type="button" onclick="guardarResultado('Eliminado')" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Eliminado</button>
+          <button type="button" onclick="guardarResultado('Retirado')" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Retirado</button>
+          <button type="button" onclick="guardarResultado('Finalizado')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-5 py-2 rounded-lg shadow-lg">Guardar y Clasificar</button>
+        </div>
       </div>
     </section>
 
@@ -154,6 +198,19 @@
       return pruebas.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
     }
 
+    function rellenarPruebaPorDefectoNuevo() {
+      const inputPrueba = document.getElementById('nuevo-prueba');
+      const inputOrden = document.getElementById('nuevo-orden');
+      if (inputPrueba && !inputPrueba.value && pruebaSeleccionada) {
+        inputPrueba.value = pruebaSeleccionada;
+      }
+      if (inputOrden && !inputOrden.value) {
+        const filtrados = obtenerRegistrosFiltrados();
+        const maxOrden = filtrados.reduce((max, r) => Math.max(max, Number(r.orden_salida || 0)), 0);
+        inputOrden.value = maxOrden + 1;
+      }
+    }
+
     function actualizarSelectorPruebas() {
       const select = document.getElementById('select-prueba');
       const pruebas = obtenerPruebasDisponibles();
@@ -172,6 +229,7 @@
       select.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
       select.value = pruebaSeleccionada;
       document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`;
+      rellenarPruebaPorDefectoNuevo();
     }
 
     function obtenerRegistrosFiltrados() {
@@ -185,8 +243,57 @@
       pruebaSeleccionada = document.getElementById('select-prueba').value;
       document.getElementById('badge-prueba-activa').textContent =
         pruebaSeleccionada ? `Prueba ${pruebaSeleccionada}` : 'Sin pruebas';
+      document.getElementById('nuevo-prueba').value = pruebaSeleccionada;
+      document.getElementById('nuevo-orden').value = '';
       renderizarTabla();
       cargarDatosBinomio();
+    }
+
+    async function agregarParticipante() {
+      const prueba = document.getElementById('nuevo-prueba').value.trim();
+      const ordenSalida = parseInt(document.getElementById('nuevo-orden').value, 10);
+      const jinete = document.getElementById('nuevo-jinete').value.trim();
+      const caballo = document.getElementById('nuevo-caballo').value.trim();
+      const club = document.getElementById('nuevo-club').value.trim();
+      const fueraConcurso = document.getElementById('nuevo-fc').checked;
+
+      if (!prueba || !jinete || !caballo || Number.isNaN(ordenSalida)) {
+        alert('Rellena al menos Prueba, Nº Salida, Jinete y Caballo.');
+        return;
+      }
+
+      const { data, error } = await db.from('resultados').insert([{
+        prueba: prueba,
+        orden_salida: ordenSalida,
+        jinete: jinete,
+        caballo: caballo,
+        club: club || null,
+        estado: 'Pendiente',
+        puntos_obstaculos: 0,
+        puntos_tiempo: 0,
+        puntos: 0,
+        tiempo: 0,
+        tiempo_concedido: parseFloat(document.getElementById('input-tc').value) || 75.00,
+        fuera_de_concurso: fueraConcurso
+      }]).select();
+
+      if (error) {
+        alert('Error al añadir participante: ' + error.message);
+        return;
+      }
+
+      pruebaSeleccionada = prueba;
+      document.getElementById('nuevo-jinete').value = '';
+      document.getElementById('nuevo-caballo').value = '';
+      document.getElementById('nuevo-club').value = '';
+      document.getElementById('nuevo-fc').checked = false;
+      document.getElementById('nuevo-orden').value = ordenSalida + 1;
+
+      await cargarDatos();
+      if (data && data[0]) {
+        document.getElementById('select-binomio').value = data[0].id;
+        cargarDatosBinomio();
+      }
     }
 
     function compararResultados(a, b) {
@@ -398,6 +505,7 @@
       const { data: { session } } = await db.auth.getSession();
       document.getElementById('panel-juez').classList.toggle('hidden', !session);
       document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
+      if (session) rellenarPruebaPorDefectoNuevo();
     }
 
     function actualizarSelectorJuez() {
