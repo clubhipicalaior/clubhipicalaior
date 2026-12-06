@@ -204,13 +204,20 @@
     let ptsTiempoActual = 0;
     let guardandoOrden = false;
 
+    function normalizarPrueba(valor) {
+      return (valor || '').toString().trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+
     function obtenerPruebasDisponibles() {
-      const pruebas = [...new Set(
-        registros
-          .map(r => (r.prueba || '').toString().trim())
-          .filter(p => p.length > 0)
-      )];
-      return pruebas.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      const mapaPruebas = new Map();
+      registros.forEach(r => {
+        const original = (r.prueba || '').toString().trim();
+        const clave = normalizarPrueba(original);
+        if (clave && !mapaPruebas.has(clave)) {
+          mapaPruebas.set(clave, original);
+        }
+      });
+      return [...mapaPruebas.values()].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
     }
 
     function rellenarPruebaPorDefectoNuevo() {
@@ -237,7 +244,7 @@
         return;
       }
 
-      if (!pruebaSeleccionada || !pruebas.includes(pruebaSeleccionada)) {
+      if (!pruebaSeleccionada || !pruebas.some(p => normalizarPrueba(p) === normalizarPrueba(pruebaSeleccionada))) {
         pruebaSeleccionada = pruebas[0];
       }
 
@@ -251,7 +258,8 @@
       if (!pruebaSeleccionada) {
         return [];
       }
-      return registros.filter(r => (r.prueba || '').toString().trim() === pruebaSeleccionada);
+      const claveActiva = normalizarPrueba(pruebaSeleccionada);
+      return registros.filter(r => normalizarPrueba(r.prueba) === claveActiva);
     }
 
     function cambiarPrueba() {
@@ -262,6 +270,46 @@
       document.getElementById('nuevo-orden').value = '';
       renderizarTabla();
       cargarDatosBinomio();
+    }
+
+    async function resecuenciarPrueba(clavePrueba, idPrioritario = null) {
+      const { data: filasFrescas, error: errSelect } = await db
+        .from('resultados')
+        .select('*');
+
+      if (errSelect || !filasFrescas) {
+        throw new Error(errSelect ? errSelect.message : 'No se pudieron leer los registros de la prueba.');
+      }
+
+      const deLaPrueba = filasFrescas
+        .filter(r => normalizarPrueba(r.prueba) === clavePrueba)
+        .sort((a, b) => {
+          const ordenA = Number(a.orden_salida || 999999);
+          const ordenB = Number(b.orden_salida || 999999);
+          if (ordenA !== ordenB) return ordenA - ordenB;
+
+          const esPrioritarioA = idPrioritario !== null && String(a.id) === String(idPrioritario);
+          const esPrioritarioB = idPrioritario !== null && String(b.id) === String(idPrioritario);
+          if (esPrioritarioA && !esPrioritarioB) return -1;
+          if (!esPrioritarioA && esPrioritarioB) return 1;
+
+          return Number(a.id) - Number(b.id);
+        });
+
+      for (let i = 0; i < deLaPrueba.length; i++) {
+        const fila = deLaPrueba[i];
+        const nuevoNumero = i + 1;
+        if (Number(fila.orden_salida) !== nuevoNumero) {
+          const { error: errUpdate } = await db
+            .from('resultados')
+            .update({ orden_salida: nuevoNumero })
+            .eq('id', fila.id);
+
+          if (errUpdate) {
+            throw new Error(errUpdate.message);
+          }
+        }
+      }
     }
 
     async function agregarParticipante() {
@@ -302,26 +350,10 @@
         }
 
         nuevoRegistro = data && data[0] ? data[0] : null;
-
-        const existentesEnPrueba = registros
-          .filter(r =>
-            (r.prueba || '').toString().trim() === prueba &&
-            (!nuevoRegistro || String(r.id) !== String(nuevoRegistro.id)) &&
-            Number(r.orden_salida || 0) >= ordenSalida
-          )
-          .sort((a, b) => Number(b.orden_salida || 0) - Number(a.orden_salida || 0));
-
-        for (const item of existentesEnPrueba) {
-          const { error: errUpdate } = await db
-            .from('resultados')
-            .update({ orden_salida: Number(item.orden_salida) + 1 })
-            .eq('id', item.id);
-
-          if (errUpdate) {
-            alert('Error al actualizar el orden existente: ' + errUpdate.message);
-            return;
-          }
-        }
+        await resecuenciarPrueba(normalizarPrueba(prueba), nuevoRegistro ? nuevoRegistro.id : null);
+      } catch (err) {
+        alert('Error al actualizar el orden de salida: ' + (err.message || err));
+        return;
       } finally {
         guardandoOrden = false;
       }
