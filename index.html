@@ -245,6 +245,10 @@
       return (valor || '').toString().trim().replace(/\s+/g, ' ').toLowerCase();
     }
 
+    function normalizarEstado(valor) {
+      return (valor || '').toString().trim().toLowerCase();
+    }
+
     function obtenerPruebasDisponibles() {
       const mapaPruebas = new Map();
       registros.forEach(r => {
@@ -476,17 +480,18 @@
       guardandoOrden = true;
       try {
         for (const item of participantesPrueba) {
-          const yaSalio = item.estado !== 'Pendiente';
+          const estadoNorm = normalizarEstado(item.estado);
+          const yaSalio = estadoNorm !== 'pendiente';
           const tiempoItem = Number(item.tiempo || 0);
           const ptsObs = Number(item.puntos_obstaculos || 0);
 
           const payload = { tiempo_concedido: tcNuevo };
 
           if (yaSalio) {
-            const ptsTmp = (item.estado === 'NP' || tiempoItem <= 0)
+            const ptsTmp = (estadoNorm === 'np' || tiempoItem <= 0)
               ? 0
               : (tiempoItem > tcNuevo ? Math.ceil(tiempoItem - tcNuevo) : 0);
-            const ptsTot = item.estado === 'NP' ? 0 : (ptsObs + ptsTmp);
+            const ptsTot = estadoNorm === 'np' ? 0 : (ptsObs + ptsTmp);
 
             payload.puntos_tiempo = ptsTmp;
             payload.puntos = ptsTot;
@@ -565,22 +570,25 @@
     }
 
     function ordenarComoEquipe(lista) {
-      const enPista = lista.filter(r => r.estado === 'En pista');
+      const enPista = lista.filter(r => normalizarEstado(r.estado) === 'en pista');
 
       const finalizadosOficiales = lista
-        .filter(r => r.estado === 'Finalizado' && !r.fuera_de_concurso)
+        .filter(r => normalizarEstado(r.estado) === 'finalizado' && !r.fuera_de_concurso)
         .sort(compararResultados);
 
       const finalizadosFueraConcurso = lista
-        .filter(r => r.estado === 'Finalizado' && !!r.fuera_de_concurso)
+        .filter(r => normalizarEstado(r.estado) === 'finalizado' && !!r.fuera_de_concurso)
         .sort(compararResultados);
 
       const fuera = lista
-        .filter(r => r.estado === 'Eliminado' || r.estado === 'Retirado' || r.estado === 'NP')
+        .filter(r => {
+          const est = normalizarEstado(r.estado);
+          return est === 'eliminado' || est === 'retirado' || est === 'np';
+        })
         .sort((a, b) => a.orden_salida - b.orden_salida);
 
       const pendientes = lista
-        .filter(r => r.estado === 'Pendiente')
+        .filter(r => normalizarEstado(r.estado) === 'pendiente')
         .sort((a, b) => a.orden_salida - b.orden_salida);
 
       return { enPista, finalizadosOficiales, finalizadosFueraConcurso, fuera, pendientes };
@@ -651,8 +659,9 @@
       });
 
       fuera.forEach(r => {
-        const etiqueta = r.estado === 'Eliminado' ? 'ELI' : r.estado === 'NP' ? 'NP' : 'RET';
-        const textoEstado = r.estado === 'NP' ? 'No presentado' : r.estado;
+        const est = normalizarEstado(r.estado);
+        const etiqueta = est === 'eliminado' ? 'ELI' : est === 'np' ? 'NP' : 'RET';
+        const textoEstado = est === 'np' ? 'No presentado' : est === 'retirado' ? 'Retirado' : est === 'eliminado' ? 'Eliminado' : r.estado;
         html += `
           <tr class="bg-rose-50/35 hover:bg-rose-50/60 fila-transicion">
             <td class="py-3.5 px-3 text-center font-mono text-xs font-bold text-rose-600">${etiqueta}</td>
@@ -732,6 +741,11 @@
 
     async function guardarResultado(estadoNuevo) {
       const id = document.getElementById('select-binomio').value;
+      if (!id) {
+        alert('Selecciona primero un binomio.');
+        return;
+      }
+
       const rActual = registros.find(item => String(item.id) === String(id));
       const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
       const ordenFinal = !Number.isNaN(ordenSalida) && ordenSalida > 0
@@ -740,26 +754,27 @@
       const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
       const tc = parseFloat(document.getElementById('input-tc').value) || 75;
       const fueraConcurso = document.getElementById('check-fuera-concurso').checked;
+      const esNp = normalizarEstado(estadoNuevo) === 'np';
 
       const { error } = await db.from('resultados').update({
         orden_salida: ordenFinal,
-        puntos_obstaculos: estadoNuevo === 'NP' ? 0 : ptsObstaculosActual,
-        puntos_tiempo: estadoNuevo === 'NP' ? 0 : ptsTiempoActual,
-        puntos: estadoNuevo === 'NP' ? 0 : (ptsObstaculosActual + ptsTiempoActual),
-        tiempo: estadoNuevo === 'NP' ? 0 : tiempo,
+        puntos_obstaculos: esNp ? 0 : ptsObstaculosActual,
+        puntos_tiempo: esNp ? 0 : ptsTiempoActual,
+        puntos: esNp ? 0 : (ptsObstaculosActual + ptsTiempoActual),
+        tiempo: esNp ? 0 : tiempo,
         tiempo_concedido: tc,
         estado: estadoNuevo,
         fuera_de_concurso: fueraConcurso
       }).eq('id', id);
 
       if (error) {
-        alert('Error al guardar: ' + error.message);
+        alert('Error al guardar estado "' + estadoNuevo + '": ' + error.message);
         return;
       }
 
       await cargarDatos();
 
-      if (estadoNuevo === 'Finalizado') {
+      if (normalizarEstado(estadoNuevo) === 'finalizado') {
         const ordenadosPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
           const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
           return diff !== 0 ? diff : Number(a.id) - Number(b.id);
@@ -776,6 +791,9 @@
           document.getElementById('select-binomio').value = siguiente.id;
           cargarDatosBinomio();
         }
+      } else {
+        document.getElementById('select-binomio').value = id;
+        cargarDatosBinomio();
       }
     }
 
