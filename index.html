@@ -108,7 +108,12 @@
           <div class="grid grid-cols-3 gap-2 md:col-span-7">
             <div>
               <label for="input-orden-salida" class="block text-xs text-slate-400 mb-1">Nº Salida</label>
-              <input type="number" min="1" id="input-orden-salida" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+              <div class="flex gap-1.5">
+                <input type="number" min="1" id="input-orden-salida" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white font-mono" />
+                <button type="button" onclick="actualizarOrdenSalida()" title="Guardar solo el cambio de número de salida" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-2.5 py-2 rounded-lg">
+                  Cambiar
+                </button>
+              </div>
             </div>
             <div>
               <label for="input-tiempo" class="block text-xs text-slate-400 mb-1">Tiempo (seg)</label>
@@ -303,6 +308,27 @@
         document.getElementById('select-binomio').value = data[0].id;
         cargarDatosBinomio();
       }
+    }
+
+    async function actualizarOrdenSalida() {
+      const id = document.getElementById('select-binomio').value;
+      const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
+      if (!id || Number.isNaN(ordenSalida) || ordenSalida < 1) {
+        alert('Introduce un número de salida válido.');
+        return;
+      }
+
+      const { error } = await db.from('resultados')
+        .update({ orden_salida: ordenSalida })
+        .eq('id', id);
+
+      if (error) {
+        alert('Error al cambiar el Nº de salida: ' + error.message);
+        return;
+      }
+
+      await cargarDatos();
+      document.getElementById('select-binomio').value = id;
     }
 
     async function eliminarParticipante() {
