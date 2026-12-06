@@ -30,17 +30,27 @@
 
   <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
 
-    <!-- SELECTOR DE PRUEBA -->
+    <!-- BARRA DE CONCURSO ACTIVO Y PRUEBA -->
     <section class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Prueba activa:</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Concurso:</span>
+        <span id="badge-evento-activo" class="text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
+          Cargando...
+        </span>
         <span id="badge-prueba-activa" class="text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
           Cargando...
         </span>
       </div>
-      <div class="flex items-center gap-2">
-        <label for="select-prueba" class="text-xs text-slate-400">Cambiar prueba:</label>
-        <select id="select-prueba" onchange="cambiarPrueba()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="bloque-selector-evento" class="hidden items-center gap-2">
+          <label for="select-evento" class="text-xs text-slate-400">Concurso:</label>
+          <select id="select-evento" onchange="cambiarEvento()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="select-prueba" class="text-xs text-slate-400">Prueba:</label>
+          <select id="select-prueba" onchange="cambiarPrueba()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
+        </div>
       </div>
     </section>
 
@@ -55,10 +65,14 @@
       <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400">Añadir participante al momento</h3>
-          <span class="text-[11px] text-slate-500">Se añade en estado Pendiente</span>
+          <span class="text-[11px] text-slate-500">Vinculado al concurso indicado</span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+          <div>
+            <label for="nuevo-evento" class="block text-[11px] text-slate-400 mb-1">Concurso / Fecha</label>
+            <input type="text" id="nuevo-evento" placeholder="febrero-2027" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
+          </div>
           <div>
             <label for="nuevo-prueba" class="block text-[11px] text-slate-400 mb-1">Prueba</label>
             <input type="text" id="nuevo-prueba" placeholder="1,10" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
@@ -189,23 +203,47 @@
     const SUPABASE_KEY = 'sb_publishable_CL-Qi1UtwpKP7fPeHbu6-w_iyw04U7M';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    const paramsUrl = new URLSearchParams(window.location.search);
     let registros = [];
-    let pruebaSeleccionada = '';
+    let eventoSeleccionado = (paramsUrl.get('evento') || '').trim();
+    let pruebaSeleccionada = (paramsUrl.get('prueba') || '').trim();
+    let sesionActiva = false;
     let ptsObstaculosActual = 0;
     let ptsTiempoActual = 0;
 
+    function normalizarEvento(valor) {
+      const limpio = (valor || '').toString().trim();
+      return limpio || 'concurso-actual';
+    }
+
+    function obtenerEventosDisponibles() {
+      const eventos = [...new Set(
+        registros.map(r => normalizarEvento(r.evento))
+      )];
+      return eventos.sort((a, b) => b.localeCompare(a, 'es', { numeric: true }));
+    }
+
     function obtenerPruebasDisponibles() {
+      const base = eventoSeleccionado
+        ? registros.filter(r => normalizarEvento(r.evento) === eventoSeleccionado)
+        : registros;
+
       const pruebas = [...new Set(
-        registros
+        base
           .map(r => (r.prueba || '').toString().trim())
           .filter(p => p.length > 0)
       )];
       return pruebas.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
     }
 
-    function rellenarPruebaPorDefectoNuevo() {
+    function rellenarPorDefectoNuevo() {
+      const inputEvento = document.getElementById('nuevo-evento');
       const inputPrueba = document.getElementById('nuevo-prueba');
       const inputOrden = document.getElementById('nuevo-orden');
+
+      if (inputEvento && !inputEvento.value && eventoSeleccionado) {
+        inputEvento.value = eventoSeleccionado;
+      }
       if (inputPrueba && !inputPrueba.value && pruebaSeleccionada) {
         inputPrueba.value = pruebaSeleccionada;
       }
@@ -216,32 +254,64 @@
       }
     }
 
-    function actualizarSelectorPruebas() {
-      const select = document.getElementById('select-prueba');
-      const pruebas = obtenerPruebasDisponibles();
+    function actualizarSelectores() {
+      const selectEvento = document.getElementById('select-evento');
+      const selectPrueba = document.getElementById('select-prueba');
+      const eventos = obtenerEventosDisponibles();
 
+      if (eventos.length === 0) {
+        eventoSeleccionado = normalizarEvento(eventoSeleccionado);
+        selectEvento.innerHTML = `<option value="${eventoSeleccionado}">${eventoSeleccionado}</option>`;
+        document.getElementById('badge-evento-activo').textContent = eventoSeleccionado;
+      } else {
+        if (!eventoSeleccionado || (!sesionActiva && !paramsUrl.get('evento') && !eventos.includes(eventoSeleccionado))) {
+          eventoSeleccionado = eventos[0];
+        }
+        if (![...selectEvento.options].some(o => o.value === eventoSeleccionado)) {
+          selectEvento.innerHTML = [...new Set([eventoSeleccionado, ...eventos])]
+            .map(ev => `<option value="${ev}">${ev}</option>`).join('');
+        } else {
+          selectEvento.innerHTML = eventos.map(ev => `<option value="${ev}">${ev}</option>`).join('');
+        }
+        selectEvento.value = eventoSeleccionado;
+        document.getElementById('badge-evento-activo').textContent = eventoSeleccionado;
+      }
+
+      const pruebas = obtenerPruebasDisponibles();
       if (pruebas.length === 0) {
         pruebaSeleccionada = '';
-        select.innerHTML = '<option value="">Sin pruebas</option>';
+        selectPrueba.innerHTML = '<option value="">Sin pruebas</option>';
         document.getElementById('badge-prueba-activa').textContent = 'Sin pruebas';
-        return;
+      } else {
+        if (!pruebaSeleccionada || !pruebas.includes(pruebaSeleccionada)) {
+          pruebaSeleccionada = pruebas[0];
+        }
+        selectPrueba.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
+        selectPrueba.value = pruebaSeleccionada;
+        document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`;
       }
 
-      if (!pruebaSeleccionada || !pruebas.includes(pruebaSeleccionada)) {
-        pruebaSeleccionada = pruebas[0];
-      }
-
-      select.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
-      select.value = pruebaSeleccionada;
-      document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`;
-      rellenarPruebaPorDefectoNuevo();
+      rellenarPorDefectoNuevo();
     }
 
     function obtenerRegistrosFiltrados() {
-      if (!pruebaSeleccionada) {
+      if (!eventoSeleccionado || !pruebaSeleccionada) {
         return [];
       }
-      return registros.filter(r => (r.prueba || '').toString().trim() === pruebaSeleccionada);
+      return registros.filter(r =>
+        normalizarEvento(r.evento) === eventoSeleccionado &&
+        (r.prueba || '').toString().trim() === pruebaSeleccionada
+      );
+    }
+
+    function cambiarEvento() {
+      eventoSeleccionado = document.getElementById('select-evento').value;
+      pruebaSeleccionada = '';
+      document.getElementById('nuevo-evento').value = eventoSeleccionado;
+      document.getElementById('nuevo-prueba').value = '';
+      document.getElementById('nuevo-orden').value = '';
+      renderizarTabla();
+      cargarDatosBinomio();
     }
 
     function cambiarPrueba() {
@@ -255,6 +325,7 @@
     }
 
     async function agregarParticipante() {
+      const evento = normalizarEvento(document.getElementById('nuevo-evento').value);
       const prueba = document.getElementById('nuevo-prueba').value.trim();
       const ordenSalida = parseInt(document.getElementById('nuevo-orden').value, 10);
       const jinete = document.getElementById('nuevo-jinete').value.trim();
@@ -262,12 +333,13 @@
       const club = document.getElementById('nuevo-club').value.trim();
       const fueraConcurso = document.getElementById('nuevo-fc').checked;
 
-      if (!prueba || !jinete || !caballo || Number.isNaN(ordenSalida)) {
-        alert('Rellena al menos Prueba, Nº Salida, Jinete y Caballo.');
+      if (!evento || !prueba || !jinete || !caballo || Number.isNaN(ordenSalida)) {
+        alert('Rellena al menos Concurso / Fecha, Prueba, Nº Salida, Jinete y Caballo.');
         return;
       }
 
       const { data, error } = await db.from('resultados').insert([{
+        evento: evento,
         prueba: prueba,
         orden_salida: ordenSalida,
         jinete: jinete,
@@ -287,6 +359,7 @@
         return;
       }
 
+      eventoSeleccionado = evento;
       pruebaSeleccionada = prueba;
       document.getElementById('nuevo-jinete').value = '';
       document.getElementById('nuevo-caballo').value = '';
@@ -306,7 +379,7 @@
       const r = registros.find(item => String(item.id) === String(id));
       if (!r) return;
 
-      const confirmado = confirm(`¿Eliminar a #${r.orden_salida} - ${r.jinete} (${r.caballo}) de la prueba ${r.prueba}?`);
+      const confirmado = confirm(`¿Eliminar a #${r.orden_salida} - ${r.jinete} (${r.caballo}) de ${normalizarEvento(r.evento)} · Prueba ${r.prueba}?`);
       if (!confirmado) return;
 
       const { error } = await db.from('resultados').delete().eq('id', id);
@@ -349,7 +422,7 @@
     }
 
     function renderizarTabla() {
-      actualizarSelectorPruebas();
+      actualizarSelectores();
       const tbody = document.getElementById('tabla-resultados');
       const filtrados = obtenerRegistrosFiltrados();
       const { enPista, finalizadosOficiales, finalizadosFueraConcurso, fuera, pendientes } = ordenarComoEquipe(filtrados);
@@ -441,7 +514,7 @@
           </tr>`;
       });
 
-      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en esta prueba</td></tr>';
+      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en este concurso y prueba</td></tr>';
       actualizarSelectorJuez();
     }
 
@@ -526,9 +599,13 @@
 
     async function verificarSesion() {
       const { data: { session } } = await db.auth.getSession();
-      document.getElementById('panel-juez').classList.toggle('hidden', !session);
-      document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
-      if (session) rellenarPruebaPorDefectoNuevo();
+      sesionActiva = !!session;
+      document.getElementById('panel-juez').classList.toggle('hidden', !sesionActiva);
+      document.getElementById('btn-auth-modal').classList.toggle('hidden', sesionActiva);
+      document.getElementById('bloque-selector-evento').classList.toggle('hidden', !sesionActiva);
+      document.getElementById('bloque-selector-evento').classList.toggle('flex', sesionActiva);
+      if (sesionActiva) rellenarPorDefectoNuevo();
+      renderizarTabla();
     }
 
     function actualizarSelectorJuez() {
