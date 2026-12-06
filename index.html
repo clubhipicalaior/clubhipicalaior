@@ -672,13 +672,40 @@
       const confirmado = confirm(`¿Eliminar a #${r.orden_salida} - ${r.jinete} (${r.caballo}) de la prueba ${r.prueba}?`);
       if (!confirmado) return;
 
-      const { error } = await db.from('resultados').delete().eq('id', id);
-      if (error) {
-        alert('Error al eliminar participante: ' + error.message);
+      const ordenadosActuales = [...obtenerRegistrosFiltrados()].sort((a, b) => {
+        const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
+        return diff !== 0 ? diff : Number(a.id) - Number(b.id);
+      });
+      const idxBorrado = ordenadosActuales.findIndex(item => String(item.id) === String(id));
+      const siguienteId = idxBorrado !== -1
+        ? (ordenadosActuales[idxBorrado + 1]?.id ?? ordenadosActuales[idxBorrado - 1]?.id ?? null)
+        : null;
+
+      const clavePrueba = normalizarPrueba(r.prueba);
+      guardandoOrden = true;
+
+      try {
+        const { error } = await db.from('resultados').delete().eq('id', id);
+        if (error) {
+          alert('Error al eliminar participante: ' + error.message);
+          return;
+        }
+
+        if (clavePrueba) {
+          await resecuenciarPrueba(clavePrueba);
+        }
+      } catch (err) {
+        alert('Error al reordenar tras eliminar: ' + (err.message || err));
         return;
+      } finally {
+        guardandoOrden = false;
       }
 
       await cargarDatos();
+      const selectBinomio = document.getElementById('select-binomio');
+      if (siguienteId && [...selectBinomio.options].some(opt => String(opt.value) === String(siguienteId))) {
+        selectBinomio.value = siguienteId;
+      }
       cargarDatosBinomio();
     }
 
