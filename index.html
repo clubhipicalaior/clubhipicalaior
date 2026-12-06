@@ -65,7 +65,7 @@
           </div>
           <div>
             <label for="nuevo-orden" class="block text-[11px] text-slate-400 mb-1">Nº Salida</label>
-            <input type="number" id="nuevo-orden" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono" />
+            <input type="number" min="1" id="nuevo-orden" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white font-mono" />
           </div>
           <div>
             <label for="nuevo-jinete" class="block text-[11px] text-slate-400 mb-1">Jinete</label>
@@ -272,29 +272,58 @@
       const club = document.getElementById('nuevo-club').value.trim();
       const fueraConcurso = document.getElementById('nuevo-fc').checked;
 
-      if (!prueba || !jinete || !caballo || Number.isNaN(ordenSalida)) {
-        alert('Rellena al menos Prueba, Nº Salida, Jinete y Caballo.');
+      if (!prueba || !jinete || !caballo || Number.isNaN(ordenSalida) || ordenSalida < 1) {
+        alert('Rellena al menos Prueba, Nº Salida (mayor que 0), Jinete y Caballo.');
         return;
       }
 
-      const { data, error } = await db.from('resultados').insert([{
-        prueba: prueba,
-        orden_salida: ordenSalida,
-        jinete: jinete,
-        caballo: caballo,
-        club: club || null,
-        estado: 'Pendiente',
-        puntos_obstaculos: 0,
-        puntos_tiempo: 0,
-        puntos: 0,
-        tiempo: 0,
-        tiempo_concedido: parseFloat(document.getElementById('input-tc').value) || 75.00,
-        fuera_de_concurso: fueraConcurso
-      }]).select();
+      guardandoOrden = true;
+      let nuevoRegistro = null;
 
-      if (error) {
-        alert('Error al añadir participante: ' + error.message);
-        return;
+      try {
+        const { data, error } = await db.from('resultados').insert([{
+          prueba: prueba,
+          orden_salida: ordenSalida,
+          jinete: jinete,
+          caballo: caballo,
+          club: club || null,
+          estado: 'Pendiente',
+          puntos_obstaculos: 0,
+          puntos_tiempo: 0,
+          puntos: 0,
+          tiempo: 0,
+          tiempo_concedido: parseFloat(document.getElementById('input-tc').value) || 75.00,
+          fuera_de_concurso: fueraConcurso
+        }]).select();
+
+        if (error) {
+          alert('Error al añadir participante: ' + error.message);
+          return;
+        }
+
+        nuevoRegistro = data && data[0] ? data[0] : null;
+
+        const existentesEnPrueba = registros
+          .filter(r =>
+            (r.prueba || '').toString().trim() === prueba &&
+            (!nuevoRegistro || String(r.id) !== String(nuevoRegistro.id)) &&
+            Number(r.orden_salida || 0) >= ordenSalida
+          )
+          .sort((a, b) => Number(b.orden_salida || 0) - Number(a.orden_salida || 0));
+
+        for (const item of existentesEnPrueba) {
+          const { error: errUpdate } = await db
+            .from('resultados')
+            .update({ orden_salida: Number(item.orden_salida) + 1 })
+            .eq('id', item.id);
+
+          if (errUpdate) {
+            alert('Error al actualizar el orden existente: ' + errUpdate.message);
+            return;
+          }
+        }
+      } finally {
+        guardandoOrden = false;
       }
 
       pruebaSeleccionada = prueba;
@@ -302,11 +331,11 @@
       document.getElementById('nuevo-caballo').value = '';
       document.getElementById('nuevo-club').value = '';
       document.getElementById('nuevo-fc').checked = false;
-      document.getElementById('nuevo-orden').value = ordenSalida + 1;
+      document.getElementById('nuevo-orden').value = '';
 
       await cargarDatos();
-      if (data && data[0]) {
-        document.getElementById('select-binomio').value = data[0].id;
+      if (nuevoRegistro) {
+        document.getElementById('select-binomio').value = nuevoRegistro.id;
         cargarDatosBinomio();
       }
     }
