@@ -434,20 +434,29 @@
           return Number(a.id) - Number(b.id);
         });
 
+      let actualizados = 0;
+
       for (let i = 0; i < deLaPrueba.length; i++) {
         const fila = deLaPrueba[i];
         const nuevoNumero = i + 1;
         if (Number(fila.orden_salida) !== nuevoNumero) {
-          const { error: errUpdate } = await db
+          const { data: updatedRows, error: errUpdate } = await db
             .from('resultados')
             .update({ orden_salida: nuevoNumero })
-            .eq('id', fila.id);
+            .eq('id', fila.id)
+            .select('id, orden_salida');
 
           if (errUpdate) {
             throw new Error(errUpdate.message);
           }
+
+          if (updatedRows && updatedRows.length > 0) {
+            actualizados++;
+          }
         }
       }
+
+      return { total: deLaPrueba.length, actualizados };
     }
 
     async function agregarParticipante() {
@@ -683,16 +692,27 @@
 
       const clavePrueba = normalizarPrueba(r.prueba);
       guardandoOrden = true;
+      let resultadoResecuencia = null;
 
       try {
-        const { error } = await db.from('resultados').delete().eq('id', id);
+        const { data: deletedRows, error } = await db
+          .from('resultados')
+          .delete()
+          .eq('id', id)
+          .select('id');
+
         if (error) {
           alert('Error al eliminar participante: ' + error.message);
           return;
         }
 
+        if (!deletedRows || deletedRows.length === 0) {
+          alert('No se pudo borrar el registro en Supabase (revisa los permisos DELETE de RLS en la tabla resultados).');
+          return;
+        }
+
         if (clavePrueba) {
-          await resecuenciarPrueba(clavePrueba);
+          resultadoResecuencia = await resecuenciarPrueba(clavePrueba);
         }
       } catch (err) {
         alert('Error al reordenar tras eliminar: ' + (err.message || err));
@@ -702,6 +722,13 @@
       }
 
       await cargarDatos();
+
+      const restantes = obtenerRegistrosFiltrados().sort((a, b) => Number(a.orden_salida || 0) - Number(b.orden_salida || 0));
+      const hayHuecos = restantes.some((item, idx) => Number(item.orden_salida) !== idx + 1);
+      if (hayHuecos && resultadoResecuencia && resultadoResecuencia.total > 0) {
+        alert('Se borró el participante, pero Supabase no permitió actualizar orden_salida en el resto de filas. Revisa la política UPDATE de RLS en la tabla resultados.');
+      }
+
       const selectBinomio = document.getElementById('select-binomio');
       if (siguienteId && [...selectBinomio.options].some(opt => String(opt.value) === String(siguienteId))) {
         selectBinomio.value = siguienteId;
