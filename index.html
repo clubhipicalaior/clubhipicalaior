@@ -30,6 +30,20 @@
 
   <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
 
+    <!-- SELECTOR DE PRUEBA -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Prueba activa:</span>
+        <span id="badge-prueba-activa" class="text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+          Cargando...
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="select-prueba" class="text-xs text-slate-400">Cambiar prueba:</label>
+        <select id="select-prueba" onchange="cambiarPrueba()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
+      </div>
+    </section>
+
     <!-- PANEL PRIVADO DE JUEZ / SECRETARÍA -->
     <section id="panel-juez" class="hidden bg-slate-900 border border-emerald-500/40 rounded-xl p-4 shadow-xl">
       <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-2">
@@ -118,8 +132,53 @@
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let registros = [];
+    let pruebaSeleccionada = '';
     let ptsObstaculosActual = 0;
     let ptsTiempoActual = 0;
+
+    function obtenerPruebasDisponibles() {
+      const pruebas = [...new Set(
+        registros
+          .map(r => (r.prueba || '').toString().trim())
+          .filter(p => p.length > 0)
+      )];
+      return pruebas.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    }
+
+    function actualizarSelectorPruebas() {
+      const select = document.getElementById('select-prueba');
+      const pruebas = obtenerPruebasDisponibles();
+
+      if (pruebas.length === 0) {
+        pruebaSeleccionada = 'TODAS';
+        select.innerHTML = '<option value="TODAS">Todas las pruebas</option>';
+      } else {
+        if (!pruebaSeleccionada || (pruebaSeleccionada !== 'TODAS' && !pruebas.includes(pruebaSeleccionada))) {
+          pruebaSeleccionada = pruebas[0];
+        }
+        const opcionesPruebas = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
+        select.innerHTML = `${opcionesPruebas}<option value="TODAS">Todas las pruebas</option>`;
+        select.value = pruebaSeleccionada;
+      }
+
+      document.getElementById('badge-prueba-activa').textContent =
+        pruebaSeleccionada === 'TODAS' ? 'Todas las pruebas' : `Prueba ${pruebaSeleccionada}`;
+    }
+
+    function obtenerRegistrosFiltrados() {
+      if (!pruebaSeleccionada || pruebaSeleccionada === 'TODAS') {
+        return registros;
+      }
+      return registros.filter(r => (r.prueba || '').toString().trim() === pruebaSeleccionada);
+    }
+
+    function cambiarPrueba() {
+      pruebaSeleccionada = document.getElementById('select-prueba').value;
+      document.getElementById('badge-prueba-activa').textContent =
+        pruebaSeleccionada === 'TODAS' ? 'Todas las pruebas' : `Prueba ${pruebaSeleccionada}`;
+      renderizarTabla();
+      cargarDatosBinomio();
+    }
 
     function ordenarComoEquipe(lista) {
       const enPista = lista.filter(r => r.estado === 'En pista');
@@ -138,8 +197,10 @@
     }
 
     function renderizarTabla() {
+      actualizarSelectorPruebas();
       const tbody = document.getElementById('tabla-resultados');
-      const { enPista, finalizados, fuera, pendientes } = ordenarComoEquipe(registros);
+      const filtrados = obtenerRegistrosFiltrados();
+      const { enPista, finalizados, fuera, pendientes } = ordenarComoEquipe(filtrados);
       let html = '';
 
       enPista.forEach(r => {
@@ -204,7 +265,7 @@
           </tr>`;
       });
 
-      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados</td></tr>';
+      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en esta prueba</td></tr>';
       actualizarSelectorJuez();
     }
 
@@ -275,45 +336,3 @@
         errEl.textContent = 'Credenciales incorrectas';
         errEl.classList.remove('hidden');
       } else {
-        toggleAuthModal();
-        verificarSesion();
-      }
-    }
-
-    async function cerrarSesion() {
-      await db.auth.signOut();
-      verificarSesion();
-    }
-
-    async function verificarSesion() {
-      const { data: { session } } = await db.auth.getSession();
-      document.getElementById('panel-juez').classList.toggle('hidden', !session);
-      document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
-    }
-
-    function actualizarSelectorJuez() {
-      const select = document.getElementById('select-binomio');
-      const valorPrevio = select.value;
-      const ordenados = [...registros].sort((a, b) => a.orden_salida - b.orden_salida);
-      select.innerHTML = ordenados.map(r =>
-        `<option value="${r.id}">#${r.orden_salida} - ${r.jinete} (${r.caballo}) [${r.estado}]</option>`
-      ).join('');
-      if (valorPrevio) select.value = valorPrevio;
-    }
-
-    function cargarDatosBinomio() {
-      const id = document.getElementById('select-binomio').value;
-      const r = registros.find(item => String(item.id) === String(id));
-      if (!r) return;
-      ptsObstaculosActual = Number(r.puntos_obstaculos || 0);
-      ptsTiempoActual = Number(r.puntos_tiempo || 0);
-      document.getElementById('input-tiempo').value = r.tiempo || '';
-      document.getElementById('input-tc').value = r.tiempo_concedido || 75.00;
-      actualizarEtiquetasJuez();
-    }
-
-    verificarSesion();
-    cargarDatos();
-  </script>
-</body>
-</html>
