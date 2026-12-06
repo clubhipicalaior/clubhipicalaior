@@ -126,7 +126,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 md:col-span-7">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:col-span-7">
             <div>
               <label for="input-orden-salida" class="block text-xs font-semibold text-slate-600 mb-1">Nº Salida</label>
               <div class="flex gap-1.5">
@@ -141,8 +141,13 @@
               <input type="number" step="0.01" id="input-tiempo" oninput="recalcularPenalizacionTiempo()" placeholder="68.45" class="w-full bg-sky-50/50 border border-sky-200 rounded-lg px-3 py-2 text-sm text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
             </div>
             <div>
-              <label for="input-tc" class="block text-xs font-semibold text-slate-600 mb-1">Tiempo TC</label>
-              <input type="number" step="0.01" id="input-tc" value="75.00" oninput="recalcularPenalizacionTiempo()" class="w-full bg-sky-50/50 border border-sky-200 rounded-lg px-3 py-2 text-sm text-slate-700 font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+              <label for="input-tc" class="block text-xs font-semibold text-slate-600 mb-1">Tiempo Concedido (TC)</label>
+              <div class="flex gap-1.5">
+                <input type="number" step="0.01" min="0.01" id="input-tc" value="75.00" oninput="recalcularPenalizacionTiempo()" class="w-full bg-sky-50/50 border border-sky-200 rounded-lg px-2.5 py-2 text-sm text-slate-900 font-semibold font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+                <button type="button" onclick="guardarTiempoConcedido()" title="Guardar Tiempo Concedido y recalcular puntos de tiempo" class="shrink-0 bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold px-2.5 py-2 rounded-lg shadow-xs transition">
+                  Guardar TC
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -438,6 +443,44 @@
         }
       } finally {
         guardandoOrden = false;
+      }
+
+      await cargarDatos();
+      document.getElementById('select-binomio').value = id;
+      cargarDatosBinomio();
+    }
+
+    async function guardarTiempoConcedido() {
+      const id = document.getElementById('select-binomio').value;
+      const r = registros.find(item => String(item.id) === String(id));
+      const tcNuevo = parseFloat(document.getElementById('input-tc').value);
+
+      if (!r) {
+        alert('Selecciona primero un binomio.');
+        return;
+      }
+
+      if (Number.isNaN(tcNuevo) || tcNuevo <= 0) {
+        alert('Introduce un Tiempo Concedido (TC) válido mayor que 0.');
+        return;
+      }
+
+      const tiempoActual = Number(r.tiempo || 0);
+      const ptsObs = Number(r.puntos_obstaculos || 0);
+      const ptsTmp = (r.estado === 'NP' || tiempoActual <= 0)
+        ? 0
+        : (tiempoActual > tcNuevo ? Math.ceil(tiempoActual - tcNuevo) : 0);
+      const ptsTot = r.estado === 'NP' ? 0 : (ptsObs + ptsTmp);
+
+      const { error } = await db.from('resultados').update({
+        tiempo_concedido: tcNuevo,
+        puntos_tiempo: ptsTmp,
+        puntos: ptsTot
+      }).eq('id', id);
+
+      if (error) {
+        alert('Error al guardar el Tiempo Concedido: ' + error.message);
+        return;
       }
 
       await cargarDatos();
