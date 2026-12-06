@@ -482,30 +482,51 @@
       const participantesPrueba = obtenerRegistrosFiltrados();
       if (participantesPrueba.length === 0) return;
 
-      guardandoOrden = true;
-      try {
-        for (const item of participantesPrueba) {
-          const estadoNorm = normalizarEstado(item.estado);
-          const yaSalio = estadoNorm !== 'pendiente';
-          const tiempoItem = Number(item.tiempo || 0);
-          const ptsObs = Number(item.puntos_obstaculos || 0);
+      const actualizaciones = [];
 
-          const payload = { tiempo_concedido: tcNuevo };
+      for (const item of participantesPrueba) {
+        const estadoNorm = normalizarEstado(item.estado);
+        const yaSalio = estadoNorm !== 'pendiente';
+        const tiempoItem = Number(item.tiempo || 0);
+        const ptsObs = Number(item.puntos_obstaculos || 0);
+        const tcActual = Number(item.tiempo_concedido ?? 0);
 
-          if (yaSalio) {
-            const ptsTmp = (estadoNorm === 'np' || tiempoItem <= 0)
-              ? 0
-              : (tiempoItem > tcNuevo ? Math.ceil(tiempoItem - tcNuevo) : 0);
-            const ptsTot = estadoNorm === 'np' ? 0 : (ptsObs + ptsTmp);
+        const payload = {};
+        if (Math.abs(tcActual - tcNuevo) > 0.0001) {
+          payload.tiempo_concedido = tcNuevo;
+        }
 
+        if (yaSalio) {
+          const ptsTmp = (estadoNorm === 'np' || tiempoItem <= 0)
+            ? 0
+            : (tiempoItem > tcNuevo ? Math.ceil(tiempoItem - tcNuevo) : 0);
+          const ptsTot = estadoNorm === 'np' ? 0 : (ptsObs + ptsTmp);
+
+          if (Number(item.puntos_tiempo || 0) !== ptsTmp) {
             payload.puntos_tiempo = ptsTmp;
+          }
+          if (Number(item.puntos || 0) !== ptsTot) {
             payload.puntos = ptsTot;
           }
+        }
 
+        if (Object.keys(payload).length > 0) {
+          actualizaciones.push({ id: item.id, payload });
+        }
+      }
+
+      if (actualizaciones.length === 0) {
+        cargarDatosBinomio();
+        return;
+      }
+
+      guardandoOrden = true;
+      try {
+        for (const cambio of actualizaciones) {
           const { error } = await db
             .from('resultados')
-            .update(payload)
-            .eq('id', item.id);
+            .update(cambio.payload)
+            .eq('id', cambio.id);
 
           if (error) {
             alert('Error al actualizar el Tiempo Concedido: ' + error.message);
@@ -749,11 +770,8 @@
       }
 
       const rActual = registros.find(item => String(item.id) === String(id));
-      const estadoActualNorm = normalizarEstado(rActual?.estado);
       const yaMarcadoFuera = esEstadoFuera(rActual?.estado);
 
-      // Si el binomio ya está en Eliminado, NP o Retirado y se pulsa "Guardar y Clasificar",
-      // conservamos su estado ELI/NP/RET en vez de sobrescribirlo como Finalizado.
       const estadoEfectivo = (normalizarEstado(estadoNuevo) === 'finalizado' && yaMarcadoFuera)
         ? rActual.estado
         : estadoNuevo;
