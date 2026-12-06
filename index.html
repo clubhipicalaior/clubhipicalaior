@@ -30,27 +30,17 @@
 
   <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
 
-    <!-- BARRA DE CONCURSO ACTIVO Y PRUEBA -->
+    <!-- SELECTOR DE PRUEBA -->
     <section class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Concurso:</span>
-        <span id="badge-evento-activo" class="text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
-          Cargando...
-        </span>
+      <div class="flex items-center gap-2">
+        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Prueba activa:</span>
         <span id="badge-prueba-activa" class="text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
           Cargando...
         </span>
       </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <div id="bloque-selector-evento" class="hidden items-center gap-2">
-          <label for="select-evento" class="text-xs text-slate-400">Concurso:</label>
-          <select id="select-evento" onchange="cambiarEvento()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
-        </div>
-        <div class="flex items-center gap-2">
-          <label for="select-prueba" class="text-xs text-slate-400">Prueba:</label>
-          <select id="select-prueba" onchange="cambiarPrueba()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
-        </div>
+      <div class="flex items-center gap-2">
+        <label for="select-prueba" class="text-xs text-slate-400">Cambiar prueba:</label>
+        <select id="select-prueba" onchange="cambiarPrueba()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white font-medium"></select>
       </div>
     </section>
 
@@ -65,14 +55,10 @@
       <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400">Añadir participante al momento</h3>
-          <span class="text-[11px] text-slate-500">Vinculado al concurso indicado</span>
+          <span class="text-[11px] text-slate-500">Se añade en estado Pendiente</span>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
-          <div>
-            <label for="nuevo-evento" class="block text-[11px] text-slate-400 mb-1">Concurso / Fecha</label>
-            <input type="text" id="nuevo-evento" placeholder="febrero-2027" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
-          </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           <div>
             <label for="nuevo-prueba" class="block text-[11px] text-slate-400 mb-1">Prueba</label>
             <input type="text" id="nuevo-prueba" placeholder="1,10" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-white" />
@@ -108,8 +94,8 @@
 
       <!-- CONTROL DE BINOMIO EN PISTA -->
       <div class="space-y-4 pt-1">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-5">
             <label for="select-binomio" class="block text-xs text-slate-400 mb-1">Seleccionar Binomio</label>
             <div class="flex gap-2">
               <select id="select-binomio" onchange="cargarDatosBinomio()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
@@ -119,13 +105,17 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-3 gap-2 md:col-span-7">
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Tiempo Realizado (seg)</label>
+              <label for="input-orden-salida" class="block text-xs text-slate-400 mb-1">Nº Salida</label>
+              <input type="number" min="1" id="input-orden-salida" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+            </div>
+            <div>
+              <label for="input-tiempo" class="block text-xs text-slate-400 mb-1">Tiempo (seg)</label>
               <input type="number" step="0.01" id="input-tiempo" oninput="recalcularPenalizacionTiempo()" placeholder="68.45" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
             </div>
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Tiempo Concedido (TC)</label>
+              <label for="input-tc" class="block text-xs text-slate-400 mb-1">Tiempo TC</label>
               <input type="number" step="0.01" id="input-tc" value="75.00" oninput="recalcularPenalizacionTiempo()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 font-mono" />
             </div>
           </div>
@@ -203,47 +193,23 @@
     const SUPABASE_KEY = 'sb_publishable_CL-Qi1UtwpKP7fPeHbu6-w_iyw04U7M';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const paramsUrl = new URLSearchParams(window.location.search);
     let registros = [];
-    let eventoSeleccionado = (paramsUrl.get('evento') || '').trim();
-    let pruebaSeleccionada = (paramsUrl.get('prueba') || '').trim();
-    let sesionActiva = false;
+    let pruebaSeleccionada = '';
     let ptsObstaculosActual = 0;
     let ptsTiempoActual = 0;
 
-    function normalizarEvento(valor) {
-      const limpio = (valor || '').toString().trim();
-      return limpio || 'concurso-actual';
-    }
-
-    function obtenerEventosDisponibles() {
-      const eventos = [...new Set(
-        registros.map(r => normalizarEvento(r.evento))
-      )];
-      return eventos.sort((a, b) => b.localeCompare(a, 'es', { numeric: true }));
-    }
-
     function obtenerPruebasDisponibles() {
-      const base = eventoSeleccionado
-        ? registros.filter(r => normalizarEvento(r.evento) === eventoSeleccionado)
-        : registros;
-
       const pruebas = [...new Set(
-        base
+        registros
           .map(r => (r.prueba || '').toString().trim())
           .filter(p => p.length > 0)
       )];
       return pruebas.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
     }
 
-    function rellenarPorDefectoNuevo() {
-      const inputEvento = document.getElementById('nuevo-evento');
+    function rellenarPruebaPorDefectoNuevo() {
       const inputPrueba = document.getElementById('nuevo-prueba');
       const inputOrden = document.getElementById('nuevo-orden');
-
-      if (inputEvento && !inputEvento.value && eventoSeleccionado) {
-        inputEvento.value = eventoSeleccionado;
-      }
       if (inputPrueba && !inputPrueba.value && pruebaSeleccionada) {
         inputPrueba.value = pruebaSeleccionada;
       }
@@ -254,64 +220,32 @@
       }
     }
 
-    function actualizarSelectores() {
-      const selectEvento = document.getElementById('select-evento');
-      const selectPrueba = document.getElementById('select-prueba');
-      const eventos = obtenerEventosDisponibles();
-
-      if (eventos.length === 0) {
-        eventoSeleccionado = normalizarEvento(eventoSeleccionado);
-        selectEvento.innerHTML = `<option value="${eventoSeleccionado}">${eventoSeleccionado}</option>`;
-        document.getElementById('badge-evento-activo').textContent = eventoSeleccionado;
-      } else {
-        if (!eventoSeleccionado || (!sesionActiva && !paramsUrl.get('evento') && !eventos.includes(eventoSeleccionado))) {
-          eventoSeleccionado = eventos[0];
-        }
-        if (![...selectEvento.options].some(o => o.value === eventoSeleccionado)) {
-          selectEvento.innerHTML = [...new Set([eventoSeleccionado, ...eventos])]
-            .map(ev => `<option value="${ev}">${ev}</option>`).join('');
-        } else {
-          selectEvento.innerHTML = eventos.map(ev => `<option value="${ev}">${ev}</option>`).join('');
-        }
-        selectEvento.value = eventoSeleccionado;
-        document.getElementById('badge-evento-activo').textContent = eventoSeleccionado;
-      }
-
+    function actualizarSelectorPruebas() {
+      const select = document.getElementById('select-prueba');
       const pruebas = obtenerPruebasDisponibles();
+
       if (pruebas.length === 0) {
         pruebaSeleccionada = '';
-        selectPrueba.innerHTML = '<option value="">Sin pruebas</option>';
+        select.innerHTML = '<option value="">Sin pruebas</option>';
         document.getElementById('badge-prueba-activa').textContent = 'Sin pruebas';
-      } else {
-        if (!pruebaSeleccionada || !pruebas.includes(pruebaSeleccionada)) {
-          pruebaSeleccionada = pruebas[0];
-        }
-        selectPrueba.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
-        selectPrueba.value = pruebaSeleccionada;
-        document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`;
+        return;
       }
 
-      rellenarPorDefectoNuevo();
+      if (!pruebaSeleccionada || !pruebas.includes(pruebaSeleccionada)) {
+        pruebaSeleccionada = pruebas[0];
+      }
+
+      select.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
+      select.value = pruebaSeleccionada;
+      document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`;
+      rellenarPruebaPorDefectoNuevo();
     }
 
     function obtenerRegistrosFiltrados() {
-      if (!eventoSeleccionado || !pruebaSeleccionada) {
+      if (!pruebaSeleccionada) {
         return [];
       }
-      return registros.filter(r =>
-        normalizarEvento(r.evento) === eventoSeleccionado &&
-        (r.prueba || '').toString().trim() === pruebaSeleccionada
-      );
-    }
-
-    function cambiarEvento() {
-      eventoSeleccionado = document.getElementById('select-evento').value;
-      pruebaSeleccionada = '';
-      document.getElementById('nuevo-evento').value = eventoSeleccionado;
-      document.getElementById('nuevo-prueba').value = '';
-      document.getElementById('nuevo-orden').value = '';
-      renderizarTabla();
-      cargarDatosBinomio();
+      return registros.filter(r => (r.prueba || '').toString().trim() === pruebaSeleccionada);
     }
 
     function cambiarPrueba() {
@@ -325,7 +259,6 @@
     }
 
     async function agregarParticipante() {
-      const evento = normalizarEvento(document.getElementById('nuevo-evento').value);
       const prueba = document.getElementById('nuevo-prueba').value.trim();
       const ordenSalida = parseInt(document.getElementById('nuevo-orden').value, 10);
       const jinete = document.getElementById('nuevo-jinete').value.trim();
@@ -333,13 +266,12 @@
       const club = document.getElementById('nuevo-club').value.trim();
       const fueraConcurso = document.getElementById('nuevo-fc').checked;
 
-      if (!evento || !prueba || !jinete || !caballo || Number.isNaN(ordenSalida)) {
-        alert('Rellena al menos Concurso / Fecha, Prueba, Nº Salida, Jinete y Caballo.');
+      if (!prueba || !jinete || !caballo || Number.isNaN(ordenSalida)) {
+        alert('Rellena al menos Prueba, Nº Salida, Jinete y Caballo.');
         return;
       }
 
       const { data, error } = await db.from('resultados').insert([{
-        evento: evento,
         prueba: prueba,
         orden_salida: ordenSalida,
         jinete: jinete,
@@ -359,7 +291,6 @@
         return;
       }
 
-      eventoSeleccionado = evento;
       pruebaSeleccionada = prueba;
       document.getElementById('nuevo-jinete').value = '';
       document.getElementById('nuevo-caballo').value = '';
@@ -379,7 +310,7 @@
       const r = registros.find(item => String(item.id) === String(id));
       if (!r) return;
 
-      const confirmado = confirm(`¿Eliminar a #${r.orden_salida} - ${r.jinete} (${r.caballo}) de ${normalizarEvento(r.evento)} · Prueba ${r.prueba}?`);
+      const confirmado = confirm(`¿Eliminar a #${r.orden_salida} - ${r.jinete} (${r.caballo}) de la prueba ${r.prueba}?`);
       if (!confirmado) return;
 
       const { error } = await db.from('resultados').delete().eq('id', id);
@@ -422,7 +353,7 @@
     }
 
     function renderizarTabla() {
-      actualizarSelectores();
+      actualizarSelectorPruebas();
       const tbody = document.getElementById('tabla-resultados');
       const filtrados = obtenerRegistrosFiltrados();
       const { enPista, finalizadosOficiales, finalizadosFueraConcurso, fuera, pendientes } = ordenarComoEquipe(filtrados);
@@ -514,7 +445,7 @@
           </tr>`;
       });
 
-      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en este concurso y prueba</td></tr>';
+      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en esta prueba</td></tr>';
       actualizarSelectorJuez();
     }
 
@@ -557,11 +488,17 @@
 
     async function guardarResultado(estadoNuevo) {
       const id = document.getElementById('select-binomio').value;
+      const rActual = registros.find(item => String(item.id) === String(id));
+      const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
+      const ordenFinal = !Number.isNaN(ordenSalida) && ordenSalida > 0
+        ? ordenSalida
+        : Number(rActual?.orden_salida || 1);
       const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
       const tc = parseFloat(document.getElementById('input-tc').value) || 75;
       const fueraConcurso = document.getElementById('check-fuera-concurso').checked;
 
       const { error } = await db.from('resultados').update({
+        orden_salida: ordenFinal,
         puntos_obstaculos: estadoNuevo === 'NP' ? 0 : ptsObstaculosActual,
         puntos_tiempo: estadoNuevo === 'NP' ? 0 : ptsTiempoActual,
         puntos: estadoNuevo === 'NP' ? 0 : (ptsObstaculosActual + ptsTiempoActual),
@@ -599,13 +536,12 @@
 
     async function verificarSesion() {
       const { data: { session } } = await db.auth.getSession();
-      sesionActiva = !!session;
-      document.getElementById('panel-juez').classList.toggle('hidden', !sesionActiva);
-      document.getElementById('btn-auth-modal').classList.toggle('hidden', sesionActiva);
-      document.getElementById('bloque-selector-evento').classList.toggle('hidden', !sesionActiva);
-      document.getElementById('bloque-selector-evento').classList.toggle('flex', sesionActiva);
-      if (sesionActiva) rellenarPorDefectoNuevo();
-      renderizarTabla();
+      document.getElementById('panel-juez').classList.toggle('hidden', !session);
+      document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
+      if (session) {
+        rellenarPruebaPorDefectoNuevo();
+        cargarDatosBinomio();
+      }
     }
 
     function actualizarSelectorJuez() {
@@ -627,6 +563,7 @@
       if (!r) {
         ptsObstaculosActual = 0;
         ptsTiempoActual = 0;
+        document.getElementById('input-orden-salida').value = '';
         document.getElementById('input-tiempo').value = '';
         document.getElementById('check-fuera-concurso').checked = false;
         actualizarEtiquetasJuez();
@@ -634,6 +571,7 @@
       }
       ptsObstaculosActual = Number(r.puntos_obstaculos || 0);
       ptsTiempoActual = Number(r.puntos_tiempo || 0);
+      document.getElementById('input-orden-salida').value = r.orden_salida ?? '';
       document.getElementById('input-tiempo').value = r.tiempo || '';
       document.getElementById('input-tc').value = r.tiempo_concedido || 75.00;
       document.getElementById('check-fuera-concurso').checked = !!r.fuera_de_concurso;
