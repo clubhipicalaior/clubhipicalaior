@@ -602,6 +602,14 @@
       })
       .subscribe();
 
+    function limpiarPistaParaSiguiente() {
+      ptsObstaculosActual = 0;
+      ptsTiempoActual = 0;
+      document.getElementById('input-tiempo').value = '';
+      document.getElementById('check-fuera-concurso').checked = false;
+      actualizarEtiquetasJuez();
+    }
+
     async function guardarResultado(estadoNuevo) {
       const id = document.getElementById('select-binomio').value;
       const rActual = registros.find(item => String(item.id) === String(id));
@@ -624,7 +632,31 @@
         fuera_de_concurso: fueraConcurso
       }).eq('id', id);
 
-      if (error) alert('Error al guardar: ' + error.message);
+      if (error) {
+        alert('Error al guardar: ' + error.message);
+        return;
+      }
+
+      await cargarDatos();
+
+      if (estadoNuevo === 'Finalizado') {
+        const ordenadosPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
+          const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
+          return diff !== 0 ? diff : Number(a.id) - Number(b.id);
+        });
+
+        const idxActual = ordenadosPrueba.findIndex(r => String(r.id) === String(id));
+        const siguiente = idxActual !== -1 && idxActual + 1 < ordenadosPrueba.length
+          ? ordenadosPrueba[idxActual + 1]
+          : null;
+
+        limpiarPistaParaSiguiente();
+
+        if (siguiente) {
+          document.getElementById('select-binomio').value = siguiente.id;
+          cargarDatosBinomio();
+        }
+      }
     }
 
     function toggleAuthModal() {
