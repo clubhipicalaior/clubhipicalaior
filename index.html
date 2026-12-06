@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Club Hípic Alaior - Live Results</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .fila-transicion { transition: all 0.4s ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen">
+
+  <!-- CABECERA -->
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <h1 class="text-lg font-bold tracking-tight text-white">CLUB HÍPIC ALAIOR LIVE</h1>
+        </div>
+        <p class="text-xs text-slate-400">Clasificación en tiempo real · Salto de Obstáculos</p>
+      </div>
+      <button id="btn-auth-modal" onclick="toggleAuthModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700">
+        Acceso Jueces
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- PANEL PRIVADO DE JUEZ / SECRETARÍA -->
+    <section id="panel-juez" class="hidden bg-slate-900 border border-emerald-500/40 rounded-xl p-4 shadow-xl">
+      <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-2">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400">Panel de Jurado en Pista</h2>
+        <button onclick="cerrarSesion()" class="text-xs text-rose-400 hover:underline">Cerrar sesión</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Seleccionar Binomio</label>
+          <select id="select-binomio" onchange="cargarDatosBinomio()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tiempo Realizado (seg)</label>
+            <input type="number" step="0.01" id="input-tiempo" oninput="recalcularPenalizacionTiempo()" placeholder="68.45" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tiempo Concedido (TC)</label>
+            <input type="number" step="0.01" id="input-tc" value="75.00" oninput="recalcularPenalizacionTiempo()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTONERA RÁPIDA DE PENALIZACIONES -->
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" onclick="sumarObstaculo(4)" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-lg">+4 Derribo / 1er Rehúse</button>
+        <button type="button" onclick="resetearObstaculos()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs px-3 py-2 rounded-lg">Limpiar Obstáculos</button>
+        <div class="ml-auto flex gap-3 text-xs bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 font-mono">
+          <span>Obstáculos: <strong id="lbl-pts-obs" class="text-amber-400">0</strong></span>
+          <span>Tiempo: <strong id="lbl-pts-tmp" class="text-sky-400">0</strong></span>
+          <span>Total: <strong id="lbl-pts-tot" class="text-emerald-400 text-sm">0</strong></span>
+        </div>
+      </div>
+
+      <!-- ACCIONES DE ESTADO -->
+      <div class="mt-4 pt-3 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
+        <button type="button" onclick="guardarResultado('En pista')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Marcar En Pista</button>
+        <button type="button" onclick="guardarResultado('Eliminado')" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Eliminado</button>
+        <button type="button" onclick="guardarResultado('Retirado')" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Retirado</button>
+        <button type="button" onclick="guardarResultado('Finalizado')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-5 py-2 rounded-lg shadow-lg">Guardar y Clasificar</button>
+      </div>
+    </section>
+
+    <!-- TABLA PÚBLICA DE CLASIFICACIÓN EN VIVO -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-2xl">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-800/80 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-700">
+              <th class="py-3 px-3 w-14 text-center">Puesto</th>
+              <th class="py-3 px-2 w-12 text-center">Sal.</th>
+              <th class="py-3 px-3">Jinete / Caballo</th>
+              <th class="py-3 px-3 hidden sm:table-cell">Club</th>
+              <th class="py-3 px-2 text-right">Obs / Tmp</th>
+              <th class="py-3 px-3 text-right">Total Pts</th>
+              <th class="py-3 px-3 text-right">Tiempo</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-resultados" class="divide-y divide-slate-800/80 text-sm">
+            <tr><td colspan="7" class="py-8 text-center text-slate-500">Cargando clasificación en vivo...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL DE LOGIN PARA JUECES -->
+  <div id="modal-login" class="hidden fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-sm w-full p-6 space-y-4">
+      <h3 class="text-base font-bold text-white">Acceso Jurado / Secretaría</h3>
+      <input type="email" id="login-email" placeholder="Correo del juez" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+      <input type="password" id="login-pass" placeholder="Contraseña" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+      <p id="login-error" class="text-xs text-rose-400 hidden"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="toggleAuthModal()" class="text-xs text-slate-400 px-3 py-2">Cancelar</button>
+        <button onclick="iniciarSesion()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-lg">Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://ryxihebploigrnwfxyrb.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_CL-Qi1UtwpKP7fPeHbu6-w_iyw04U7M';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let registros = [];
+    let ptsObstaculosActual = 0;
+    let ptsTiempoActual = 0;
+
+    function ordenarComoEquipe(lista) {
+      const enPista = lista.filter(r => r.estado === 'En pista');
+      const finalizados = lista.filter(r => r.estado === 'Finalizado').sort((a, b) => {
+        const totA = Number(a.puntos_obstaculos || 0) + Number(a.puntos_tiempo || 0);
+        const totB = Number(b.puntos_obstaculos || 0) + Number(b.puntos_tiempo || 0);
+        if (totA !== totB) return totA - totB;
+        return Number(a.tiempo || 999) - Number(b.tiempo || 999);
+      });
+      const fuera = lista.filter(r => r.estado === 'Eliminado' || r.estado === 'Retirado')
+                         .sort((a, b) => a.orden_salida - b.orden_salida);
+      const pendientes = lista.filter(r => r.estado === 'Pendiente')
+                              .sort((a, b) => a.orden_salida - b.orden_salida);
+
+      return { enPista, finalizados, fuera, pendientes };
+    }
+
+    function renderizarTabla() {
+      const tbody = document.getElementById('tabla-resultados');
+      const { enPista, finalizados, fuera, pendientes } = ordenarComoEquipe(registros);
+      let html = '';
+
+      enPista.forEach(r => {
+        html += `
+          <tr class="bg-emerald-950/50 border-l-4 border-emerald-400 fila-transicion">
+            <td class="py-3 px-3 text-center"><span class="bg-emerald-500 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase">Pista</span></td>
+            <td class="py-3 px-2 text-center font-mono text-slate-400">${r.orden_salida}</td>
+            <td class="py-3 px-3"><div class="font-bold text-white">${r.jinete}</div><div class="text-xs text-emerald-300">${r.caballo}</div></td>
+            <td class="py-3 px-3 hidden sm:table-cell text-slate-400 text-xs">${r.club || '-'}</td>
+            <td class="py-3 px-2 text-right text-xs text-emerald-400" colspan="3">Compitiendo ahora...</td>
+          </tr>`;
+      });
+
+      let puestoActual = 1;
+      finalizados.forEach((r, idx) => {
+        const tot = Number(r.puntos_obstaculos || 0) + Number(r.puntos_tiempo || 0);
+        if (idx > 0) {
+          const prev = finalizados[idx - 1];
+          const prevTot = Number(prev.puntos_obstaculos || 0) + Number(prev.puntos_tiempo || 0);
+          if (tot !== prevTot || Number(r.tiempo) !== Number(prev.tiempo)) {
+            puestoActual = idx + 1;
+          }
+        }
+        const medalla = puestoActual === 1 ? 'bg-amber-400 text-slate-950' :
+                        puestoActual === 2 ? 'bg-slate-300 text-slate-950' :
+                        puestoActual === 3 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-200';
+
+        html += `
+          <tr class="hover:bg-slate-800/40 fila-transicion">
+            <td class="py-3 px-3 text-center"><span class="inline-block w-7 h-7 leading-7 rounded-full font-bold text-xs ${medalla}">${puestoActual}</span></td>
+            <td class="py-3 px-2 text-center font-mono text-slate-400 text-xs">${r.orden_salida}</td>
+            <td class="py-3 px-3"><div class="font-semibold text-white">${r.jinete}</div><div class="text-xs text-slate-400">${r.caballo}</div></td>
+            <td class="py-3 px-3 hidden sm:table-cell text-slate-400 text-xs">${r.club || '-'}</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-slate-400">${r.puntos_obstaculos} / ${r.puntos_tiempo}</td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-base ${tot === 0 ? 'text-emerald-400' : 'text-amber-400'}">${tot}</td>
+            <td class="py-3 px-3 text-right font-mono text-slate-200">${Number(r.tiempo).toFixed(2)}s</td>
+          </tr>`;
+      });
+
+      fuera.forEach(r => {
+        const etiqueta = r.estado === 'Eliminado' ? 'ELI' : 'RET';
+        html += `
+          <tr class="opacity-70 bg-rose-950/10 fila-transicion">
+            <td class="py-3 px-3 text-center font-mono text-xs font-bold text-rose-400">${etiqueta}</td>
+            <td class="py-3 px-2 text-center font-mono text-slate-500 text-xs">${r.orden_salida}</td>
+            <td class="py-3 px-3"><div class="font-medium text-slate-300">${r.jinete}</div><div class="text-xs text-slate-500">${r.caballo}</div></td>
+            <td class="py-3 px-3 hidden sm:table-cell text-slate-500 text-xs">${r.club || '-'}</td>
+            <td class="py-3 px-2 text-right text-xs text-slate-500">-</td>
+            <td class="py-3 px-3 text-right font-mono text-xs text-rose-400">${r.estado}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs text-slate-500">-</td>
+          </tr>`;
+      });
+
+      pendientes.forEach(r => {
+        html += `
+          <tr class="opacity-60 fila-transicion">
+            <td class="py-3 px-3 text-center text-xs text-slate-600">-</td>
+            <td class="py-3 px-2 text-center font-mono text-slate-400 text-xs">${r.orden_salida}</td>
+            <td class="py-3 px-3"><div class="text-slate-300">${r.jinete}</div><div class="text-xs text-slate-500">${r.caballo}</div></td>
+            <td class="py-3 px-3 hidden sm:table-cell text-slate-500 text-xs">${r.club || '-'}</td>
+            <td colspan="3" class="py-3 px-3 text-right text-xs text-slate-500 italic">Pendiente de salida</td>
+          </tr>`;
+      });
+
+      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados</td></tr>';
+      actualizarSelectorJuez();
+    }
+
+    function sumarObstaculo(pts) {
+      ptsObstaculosActual += pts;
+      actualizarEtiquetasJuez();
+    }
+
+    function resetearObstaculos() {
+      ptsObstaculosActual = 0;
+      actualizarEtiquetasJuez();
+    }
+
+    function recalcularPenalizacionTiempo() {
+      const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
+      const tc = parseFloat(document.getElementById('input-tc').value) || 75;
+      ptsTiempoActual = tiempo > tc ? Math.ceil(tiempo - tc) : 0;
+      actualizarEtiquetasJuez();
+    }
+
+    function actualizarEtiquetasJuez() {
+      document.getElementById('lbl-pts-obs').textContent = ptsObstaculosActual;
+      document.getElementById('lbl-pts-tmp').textContent = ptsTiempoActual;
+      document.getElementById('lbl-pts-tot').textContent = ptsObstaculosActual + ptsTiempoActual;
+    }
+
+    async function cargarDatos() {
+      const { data, error } = await db.from('resultados').select('*');
+      if (!error && data) {
+        registros = data;
+        renderizarTabla();
+      }
+    }
+
+    db.channel('cambios-resultados')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'resultados' }, () => {
+        cargarDatos();
+      })
+      .subscribe();
+
+    async function guardarResultado(estadoNuevo) {
+      const id = document.getElementById('select-binomio').value;
+      const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
+      const tc = parseFloat(document.getElementById('input-tc').value) || 75;
+
+      const { error } = await db.from('resultados').update({
+        puntos_obstaculos: ptsObstaculosActual,
+        puntos_tiempo: ptsTiempoActual,
+        puntos: ptsObstaculosActual + ptsTiempoActual,
+        tiempo: tiempo,
+        tiempo_concedido: tc,
+        estado: estadoNuevo
+      }).eq('id', id);
+
+      if (error) alert('Error al guardar: ' + error.message);
+    }
+
+    function toggleAuthModal() {
+      document.getElementById('modal-login').classList.toggle('hidden');
+    }
+
+    async function iniciarSesion() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-pass').value;
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) {
+        const errEl = document.getElementById('login-error');
+        errEl.textContent = 'Credenciales incorrectas';
+        errEl.classList.remove('hidden');
+      } else {
+        toggleAuthModal();
+        verificarSesion();
+      }
+    }
+
+    async function cerrarSesion() {
+      await db.auth.signOut();
+      verificarSesion();
+    }
+
+    async function verificarSesion() {
+      const { data: { session } } = await db.auth.getSession();
+      document.getElementById('panel-juez').classList.toggle('hidden', !session);
+      document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
+    }
+
+    function actualizarSelectorJuez() {
+      const select = document.getElementById('select-binomio');
+      const valorPrevio = select.value;
+      const ordenados = [...registros].sort((a, b) => a.orden_salida - b.orden_salida);
+      select.innerHTML = ordenados.map(r =>
+        `<option value="${r.id}">#${r.orden_salida} - ${r.jinete} (${r.caballo}) [${r.estado}]</option>`
+      ).join('');
+      if (valorPrevio) select.value = valorPrevio;
+    }
+
+    function cargarDatosBinomio() {
+      const id = document.getElementById('select-binomio').value;
+      const r = registros.find(item => String(item.id) === String(id));
+      if (!r) return;
+      ptsObstaculosActual = Number(r.puntos_obstaculos || 0);
+      ptsTiempoActual = Number(r.puntos_tiempo || 0);
+      document.getElementById('input-tiempo').value = r.tiempo || '';
+      document.getElementById('input-tc').value = r.tiempo_concedido || 75.00;
+      actualizarEtiquetasJuez();
+    }
+
+    verificarSesion();
+    cargarDatos();
+  </script>
+</body>
+</html>
