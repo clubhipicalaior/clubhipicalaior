@@ -97,7 +97,18 @@
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           <div>
             <label for="nuevo-prueba" class="block text-[11px] font-semibold text-slate-600 mb-1">Prueba</label>
-            <input type="text" id="nuevo-prueba" placeholder="1,10" class="w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+            <select id="nuevo-prueba" onchange="togglePruebaPersonalizada()" class="w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 font-semibold font-mono focus:outline-none focus:ring-2 focus:ring-sky-500/30">
+              <option value="0,60">0,60</option>
+              <option value="0,70">0,70</option>
+              <option value="0,80">0,80</option>
+              <option value="0,90">0,90</option>
+              <option value="1,00">1,00</option>
+              <option value="1,10" selected>1,10</option>
+              <option value="1,20">1,20</option>
+              <option value="1,30">1,30</option>
+              <option value="__otra__">Otra...</option>
+            </select>
+            <input type="text" id="nuevo-prueba-otra" placeholder="Ej. 1,15" class="hidden mt-1.5 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
           </div>
           <div>
             <label for="nuevo-orden" class="block text-[11px] font-semibold text-slate-600 mb-1">Nº Salida</label>
@@ -113,7 +124,19 @@
           </div>
           <div class="col-span-2 sm:col-span-1">
             <label for="nuevo-club" class="block text-[11px] font-semibold text-slate-600 mb-1">Club</label>
-            <input type="text" id="nuevo-club" placeholder="CHA" class="w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
+            <select id="nuevo-club" onchange="toggleClubPersonalizado()" class="w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/30">
+              <option value="">Sin club</option>
+              <option value="CLUB HIPIC ALAIOR">CLUB HIPIC ALAIOR</option>
+              <option value="HARAS DEL MAR">HARAS DEL MAR</option>
+              <option value="CLUB HIPIC CIUTADELLA">CLUB HIPIC CIUTADELLA</option>
+              <option value="EQUIESPORT">EQUIESPORT</option>
+              <option value="TARIS">TARIS</option>
+              <option value="GRUP CAVALLERS MAÓ">GRUP CAVALLERS MAÓ</option>
+              <option value="SES RAMONES">SES RAMONES</option>
+              <option value="PARTICULAR">PARTICULAR</option>
+              <option value="__otro__">Otro...</option>
+            </select>
+            <input type="text" id="nuevo-club-otro" placeholder="Escribir club..." class="hidden mt-1.5 w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30" />
           </div>
         </div>
 
@@ -169,7 +192,7 @@
         <!-- BOTONERA RÁPIDA DE PENALIZACIONES -->
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="sumarObstaculo(4)" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-xs transition">+4 Derribo / 1er Rehúse</button>
-          <button type="button" onclick="resetearObstaculos()" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-semibold px-3 py-2 rounded-lg transition">Limpiar Obstáculos</button>
+          <button type="button" onclick="resetearObstaculos()" class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-semibold px-3.5 py-2 rounded-lg transition">Limpiar Obstáculos</button>
           <div class="ml-auto flex gap-3 text-xs bg-sky-50/70 px-3.5 py-2 rounded-xl border border-sky-200 font-mono">
             <span class="text-slate-600">Obstáculos: <strong id="lbl-pts-obs" class="text-amber-600">0</strong></span>
             <span class="text-slate-600">Tiempo: <strong id="lbl-pts-tmp" class="text-sky-600">0</strong></span>
@@ -241,6 +264,76 @@
     let ptsTiempoActual = 0;
     let guardandoOrden = false;
 
+    function togglePruebaPersonalizada() {
+      const selectPrueba = document.getElementById('nuevo-prueba');
+      const inputOtra = document.getElementById('nuevo-prueba-otra');
+      if (!selectPrueba || !inputOtra) return;
+      const esOtra = selectPrueba.value === '__otra__';
+      inputOtra.classList.toggle('hidden', !esOtra);
+      if (esOtra) {
+        inputOtra.focus();
+      } else {
+        inputOtra.value = '';
+      }
+    }
+
+    function establecerPruebaEnFormularioNuevo(valorPrueba) {
+      const selectPrueba = document.getElementById('nuevo-prueba');
+      const inputOtra = document.getElementById('nuevo-prueba-otra');
+      if (!selectPrueba || !inputOtra || !valorPrueba) return;
+
+      const coincide = [...selectPrueba.options].some(
+        opt => opt.value !== '__otra__' && normalizarPrueba(opt.value) === normalizarPrueba(valorPrueba)
+      );
+
+      if (coincide) {
+        const opcionMatch = [...selectPrueba.options].find(
+          opt => opt.value !== '__otra__' && normalizarPrueba(opt.value) === normalizarPrueba(valorPrueba)
+        );
+        selectPrueba.value = opcionMatch.value;
+        inputOtra.value = '';
+        inputOtra.classList.add('hidden');
+      } else {
+        selectPrueba.value = '__otra__';
+        inputOtra.value = valorPrueba;
+        inputOtra.classList.remove('hidden');
+      }
+    }
+
+    function obtenerValorPruebaNuevo() {
+      const selectPrueba = document.getElementById('nuevo-prueba');
+      const inputOtra = document.getElementById('nuevo-prueba-otra');
+      if (!selectPrueba) return '';
+      if (selectPrueba.value === '__otra__') {
+        return inputOtra ? inputOtra.value.trim() : '';
+      }
+      return selectPrueba.value.trim();
+    }
+
+    function toggleClubPersonalizado() {
+      const selectClub = document.getElementById('nuevo-club');
+      const inputOtro = document.getElementById('nuevo-club-otro');
+      if (!selectClub || !inputOtro) return;
+      const esOtro = selectClub.value === '__otro__';
+      inputOtro.classList.toggle('hidden', !esOtro);
+      if (esOtro) {
+        inputOtro.focus();
+      } else {
+        inputOtro.value = '';
+      }
+    }
+
+    function obtenerValorClubNuevo() {
+      const selectClub = document.getElementById('nuevo-club');
+      const inputOtro = document.getElementById('nuevo-club-otro');
+      if (!selectClub) return null;
+      if (selectClub.value === '__otro__') {
+        const custom = inputOtro ? inputOtro.value.trim() : '';
+        return custom || null;
+      }
+      return selectClub.value.trim() || null;
+    }
+
     function normalizarPrueba(valor) {
       return (valor || '').toString().trim().replace(/\s+/g, ' ').toLowerCase();
     }
@@ -267,10 +360,9 @@
     }
 
     function rellenarPruebaPorDefectoNuevo() {
-      const inputPrueba = document.getElementById('nuevo-prueba');
       const inputOrden = document.getElementById('nuevo-orden');
-      if (inputPrueba && !inputPrueba.value && pruebaSeleccionada) {
-        inputPrueba.value = pruebaSeleccionada;
+      if (pruebaSeleccionada) {
+        establecerPruebaEnFormularioNuevo(pruebaSeleccionada);
       }
       if (inputOrden && !inputOrden.value) {
         const filtrados = obtenerRegistrosFiltrados();
@@ -312,7 +404,7 @@
       pruebaSeleccionada = document.getElementById('select-prueba').value;
       document.getElementById('badge-prueba-activa').textContent =
         pruebaSeleccionada ? `Prueba ${pruebaSeleccionada}` : 'Sin pruebas';
-      document.getElementById('nuevo-prueba').value = pruebaSeleccionada;
+      establecerPruebaEnFormularioNuevo(pruebaSeleccionada);
       document.getElementById('nuevo-orden').value = '';
       renderizarTabla();
       cargarDatosBinomio();
@@ -359,11 +451,11 @@
     }
 
     async function agregarParticipante() {
-      const prueba = document.getElementById('nuevo-prueba').value.trim();
+      const prueba = obtenerValorPruebaNuevo();
       const ordenSalida = parseInt(document.getElementById('nuevo-orden').value, 10);
       const jinete = document.getElementById('nuevo-jinete').value.trim();
       const caballo = document.getElementById('nuevo-caballo').value.trim();
-      const club = document.getElementById('nuevo-club').value.trim();
+      const club = obtenerValorClubNuevo();
       const fueraConcurso = document.getElementById('nuevo-fc').checked;
 
       if (!prueba || !jinete || !caballo || Number.isNaN(ordenSalida) || ordenSalida < 1) {
@@ -380,7 +472,7 @@
           orden_salida: ordenSalida,
           jinete: jinete,
           caballo: caballo,
-          club: club || null,
+          club: club,
           estado: 'Pendiente',
           puntos_obstaculos: 0,
           puntos_tiempo: 0,
@@ -408,6 +500,8 @@
       document.getElementById('nuevo-jinete').value = '';
       document.getElementById('nuevo-caballo').value = '';
       document.getElementById('nuevo-club').value = '';
+      document.getElementById('nuevo-club-otro').value = '';
+      document.getElementById('nuevo-club-otro').classList.add('hidden');
       document.getElementById('nuevo-fc').checked = false;
       document.getElementById('nuevo-orden').value = '';
 
@@ -770,6 +864,7 @@
       }
 
       const rActual = registros.find(item => String(item.id) === String(id));
+      const estadoAnteriorNorm = normalizarEstado(rActual?.estado);
       const estadoNuevoNorm = normalizarEstado(estadoNuevo);
       const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
       const ordenFinal = !Number.isNaN(ordenSalida) && ordenSalida > 0
@@ -798,7 +893,9 @@
 
       await cargarDatos();
 
-      if (estadoNuevoNorm === 'finalizado' || esEstadoFuera(estadoNuevo)) {
+      const eraPrimeraSalida = estadoAnteriorNorm === 'pendiente' || estadoAnteriorNorm === 'en pista';
+
+      if (eraPrimeraSalida && (estadoNuevoNorm === 'finalizado' || esEstadoFuera(estadoNuevo))) {
         const ordenadosPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
           const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
           return diff !== 0 ? diff : Number(a.id) - Number(b.id);
@@ -882,8 +979,8 @@
       ptsObstaculosActual = Number(r.puntos_obstaculos || 0);
       ptsTiempoActual = Number(r.puntos_tiempo || 0);
       document.getElementById('input-orden-salida').value = r.orden_salida ?? '';
-      document.getElementById('input-tiempo').value = r.tiempo || '';
-      document.getElementById('input-tc').value = r.tiempo_concedido || 75.00;
+      document.getElementById('input-tiempo').value = r.tiempo ?? '';
+      document.getElementById('input-tc').value = r.tiempo_concedido ?? 75.00;
       document.getElementById('check-fuera-concurso').checked = !!r.fuera_de_concurso;
       actualizarEtiquetasJuez();
     }
