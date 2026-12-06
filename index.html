@@ -150,32 +150,19 @@
       const pruebas = obtenerPruebasDisponibles();
 
       if (pruebas.length === 0) {
-        pruebaSeleccionada = 'TODAS';
-        select.innerHTML = '<option value="TODAS">Todas las pruebas</option>';
-      } else {
-        if (!pruebaSeleccionada || (pruebaSeleccionada !== 'TODAS' && !pruebas.includes(pruebaSeleccionada))) {
-          pruebaSeleccionada = pruebas[0];
-        }
-        const opcionesPruebas = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
-        select.innerHTML = `${opcionesPruebas}<option value="TODAS">Todas las pruebas</option>`;
-        select.value = pruebaSeleccionada;
+        pruebaSeleccionada = '';
+        select.innerHTML = '<option value="">Sin pruebas</option>';
+        document.getElementById('badge-prueba-activa').textContent = 'Sin pruebas';
+        return;
       }
 
-      document.getElementById('badge-prueba-activa').textContent =
-        pruebaSeleccionada === 'TODAS' ? 'Todas las pruebas' : `Prueba ${pruebaSeleccionada}`;
-    }
-
-    function obtenerRegistrosFiltrados() {
-      if (!pruebaSeleccionada || pruebaSeleccionada === 'TODAS') {
-        return registros;
+      if (!pruebaSeleccionada || !pruebas.includes(pruebaSeleccionada)) {
+        pruebaSeleccionada = pruebas[0];
       }
-      return registros.filter(r => (r.prueba || '').toString().trim() === pruebaSeleccionada);
-    }
 
-    function cambiarPrueba() {
-      pruebaSeleccionada = document.getElementById('select-prueba').value;
-      document.getElementById('badge-prueba-activa').textContent =
-        pruebaSeleccionada === 'TODAS' ? 'Todas las pruebas' : `Prueba ${pruebaSeleccionada}`;
+      select.innerHTML = pruebas.map(p => `<option value="${p}">Prueba ${p}</option>`).join('');
+      select.value = pruebaSeleccionada;
+      document.getElementById('badge-prueba-activa').textContent = `Prueba ${pruebaSeleccionada}`; }  function obtenerRegistrosFiltrados() { if (!pruebaSeleccionada) { return []; } return registros.filter(r => (r.prueba \vert{}\vert{} '').toString().trim() === pruebaSeleccionada); }  function cambiarPrueba() { pruebaSeleccionada = document.getElementById('select-prueba').value; document.getElementById('badge-prueba-activa').textContent = pruebaSeleccionada ? `Prueba ${pruebaSeleccionada}` : 'Sin pruebas';
       renderizarTabla();
       cargarDatosBinomio();
     }
@@ -234,149 +221,4 @@
             <td class="py-3 px-2 text-center font-mono text-slate-400 text-xs">${r.orden_salida}</td>
             <td class="py-3 px-3"><div class="font-semibold text-white">${r.jinete}</div><div class="text-xs text-slate-400">${r.caballo}</div></td>
             <td class="py-3 px-3 hidden sm:table-cell text-slate-400 text-xs">${r.club || '-'}</td>
-            <td class="py-3 px-2 text-right font-mono text-xs text-slate-400">${r.puntos_obstaculos} / ${r.puntos_tiempo}</td>
-            <td class="py-3 px-3 text-right font-mono font-bold text-base ${tot === 0 ? 'text-emerald-400' : 'text-amber-400'}">${tot}</td>
-            <td class="py-3 px-3 text-right font-mono text-slate-200">${Number(r.tiempo).toFixed(2)}s</td>
-          </tr>`;
-      });
-
-      fuera.forEach(r => {
-        const etiqueta = r.estado === 'Eliminado' ? 'ELI' : 'RET';
-        html += `
-          <tr class="opacity-70 bg-rose-950/10 fila-transicion">
-            <td class="py-3 px-3 text-center font-mono text-xs font-bold text-rose-400">${etiqueta}</td>
-            <td class="py-3 px-2 text-center font-mono text-slate-500 text-xs">${r.orden_salida}</td>
-            <td class="py-3 px-3"><div class="font-medium text-slate-300">${r.jinete}</div><div class="text-xs text-slate-500">${r.caballo}</div></td>
-            <td class="py-3 px-3 hidden sm:table-cell text-slate-500 text-xs">${r.club || '-'}</td>
-            <td class="py-3 px-2 text-right text-xs text-slate-500">-</td>
-            <td class="py-3 px-3 text-right font-mono text-xs text-rose-400">${r.estado}</td>
-            <td class="py-3 px-3 text-right font-mono text-xs text-slate-500">-</td>
-          </tr>`;
-      });
-
-      pendientes.forEach(r => {
-        html += `
-          <tr class="opacity-60 fila-transicion">
-            <td class="py-3 px-3 text-center text-xs text-slate-600">-</td>
-            <td class="py-3 px-2 text-center font-mono text-slate-400 text-xs">${r.orden_salida}</td>
-            <td class="py-3 px-3"><div class="text-slate-300">${r.jinete}</div><div class="text-xs text-slate-500">${r.caballo}</div></td>
-            <td class="py-3 px-3 hidden sm:table-cell text-slate-500 text-xs">${r.club || '-'}</td>
-            <td colspan="3" class="py-3 px-3 text-right text-xs text-slate-500 italic">Pendiente de salida</td>
-          </tr>`;
-      });
-
-      tbody.innerHTML = html || '<tr><td colspan="7" class="py-6 text-center text-slate-500">Sin participantes registrados en esta prueba</td></tr>';
-      actualizarSelectorJuez();
-    }
-
-    function sumarObstaculo(pts) {
-      ptsObstaculosActual += pts;
-      actualizarEtiquetasJuez();
-    }
-
-    function resetearObstaculos() {
-      ptsObstaculosActual = 0;
-      actualizarEtiquetasJuez();
-    }
-
-    function recalcularPenalizacionTiempo() {
-      const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
-      const tc = parseFloat(document.getElementById('input-tc').value) || 75;
-      ptsTiempoActual = tiempo > tc ? Math.ceil(tiempo - tc) : 0;
-      actualizarEtiquetasJuez();
-    }
-
-    function actualizarEtiquetasJuez() {
-      document.getElementById('lbl-pts-obs').textContent = ptsObstaculosActual;
-      document.getElementById('lbl-pts-tmp').textContent = ptsTiempoActual;
-      document.getElementById('lbl-pts-tot').textContent = ptsObstaculosActual + ptsTiempoActual;
-    }
-
-    async function cargarDatos() {
-      const { data, error } = await db.from('resultados').select('*');
-      if (!error && data) {
-        registros = data;
-        renderizarTabla();
-      }
-    }
-
-    db.channel('cambios-resultados')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'resultados' }, () => {
-        cargarDatos();
-      })
-      .subscribe();
-
-    async function guardarResultado(estadoNuevo) {
-      const id = document.getElementById('select-binomio').value;
-      const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
-      const tc = parseFloat(document.getElementById('input-tc').value) || 75;
-
-      const { error } = await db.from('resultados').update({
-        puntos_obstaculos: ptsObstaculosActual,
-        puntos_tiempo: ptsTiempoActual,
-        puntos: ptsObstaculosActual + ptsTiempoActual,
-        tiempo: tiempo,
-        tiempo_concedido: tc,
-        estado: estadoNuevo
-      }).eq('id', id);
-
-      if (error) alert('Error al guardar: ' + error.message);
-    }
-
-    function toggleAuthModal() {
-      document.getElementById('modal-login').classList.toggle('hidden');
-    }
-
-    async function iniciarSesion() {
-      const email = document.getElementById('login-email').value;
-      const password = document.getElementById('login-pass').value;
-      const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) {
-        const errEl = document.getElementById('login-error');
-        errEl.textContent = 'Credenciales incorrectas';
-        errEl.classList.remove('hidden');
-      } else {
-        toggleAuthModal();
-        verificarSesion();
-      }
-    }
-
-    async function cerrarSesion() {
-      await db.auth.signOut();
-      verificarSesion();
-    }
-
-    async function verificarSesion() {
-      const { data: { session } } = await db.auth.getSession();
-      document.getElementById('panel-juez').classList.toggle('hidden', !session);
-      document.getElementById('btn-auth-modal').classList.toggle('hidden', !!session);
-    }
-
-    function actualizarSelectorJuez() {
-      const select = document.getElementById('select-binomio');
-      const valorPrevio = select.value;
-      const ordenados = [...obtenerRegistrosFiltrados()].sort((a, b) => a.orden_salida - b.orden_salida);
-      select.innerHTML = ordenados.map(r =>
-        `<option value="${r.id}">#${r.orden_salida} - ${r.jinete} (${r.caballo}) [${r.estado}]</option>`
-      ).join('');
-      if (valorPrevio && [...select.options].some(o => o.value === valorPrevio)) {
-        select.value = valorPrevio;
-      }
-    }
-
-    function cargarDatosBinomio() {
-      const id = document.getElementById('select-binomio').value;
-      const r = registros.find(item => String(item.id) === String(id));
-      if (!r) return;
-      ptsObstaculosActual = Number(r.puntos_obstaculos || 0);
-      ptsTiempoActual = Number(r.puntos_tiempo || 0);
-      document.getElementById('input-tiempo').value = r.tiempo || '';
-      document.getElementById('input-tc').value = r.tiempo_concedido || 75.00;
-      actualizarEtiquetasJuez();
-    }
-
-    verificarSesion();
-    cargarDatos();
-  </script>
-</body>
-</html>
+            <td class="py-3 px-2 text-right font-mono text-xs text-
