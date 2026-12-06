@@ -110,7 +110,7 @@
               <label for="input-orden-salida" class="block text-xs text-slate-400 mb-1">Nº Salida</label>
               <div class="flex gap-1.5">
                 <input type="number" min="1" id="input-orden-salida" placeholder="1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white font-mono" />
-                <button type="button" onclick="actualizarOrdenSalida()" title="Guardar solo el cambio de número de salida" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-2.5 py-2 rounded-lg">
+                <button type="button" onclick="actualizarOrdenSalida()" title="Mover binomio y desplazar el resto automáticamente" class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-2.5 py-2 rounded-lg">
                   Cambiar
                 </button>
               </div>
@@ -312,19 +312,50 @@
 
     async function actualizarOrdenSalida() {
       const id = document.getElementById('select-binomio').value;
-      const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
-      if (!id || Number.isNaN(ordenSalida) || ordenSalida < 1) {
+      const nuevoOrden = parseInt(document.getElementById('input-orden-salida').value, 10);
+      const binomio = registros.find(item => String(item.id) === String(id));
+
+      if (!binomio || Number.isNaN(nuevoOrden) || nuevoOrden < 1) {
         alert('Introduce un número de salida válido.');
         return;
       }
 
-      const { error } = await db.from('resultados')
-        .update({ orden_salida: ordenSalida })
-        .eq('id', id);
+      const ordenAnterior = Number(binomio.orden_salida);
+      if (ordenAnterior === nuevoOrden) return;
 
-      if (error) {
-        alert('Error al cambiar el Nº de salida: ' + error.message);
-        return;
+      const enMismaPrueba = obtenerRegistrosFiltrados().filter(r => String(r.id) !== String(id));
+      const cambios = [];
+
+      if (nuevoOrden < ordenAnterior) {
+        // Baja de puesto (ej. del 4 al 2): los que estaban entre nuevoOrden y ordenAnterior-1 suben +1
+        enMismaPrueba.forEach(r => {
+          const actual = Number(r.orden_salida);
+          if (actual >= nuevoOrden && actual < ordenAnterior) {
+            cambios.push({ id: r.id, orden_salida: actual + 1 });
+          }
+        });
+      } else {
+        // Sube de puesto (ej. del 2 al 4): los que estaban entre ordenAnterior+1 y nuevoOrden bajan -1
+        enMismaPrueba.forEach(r => {
+          const actual = Number(r.orden_salida);
+          if (actual > ordenAnterior && actual <= nuevoOrden) {
+            cambios.push({ id: r.id, orden_salida: actual - 1 });
+          }
+        });
+      }
+
+      cambios.push({ id: binomio.id, orden_salida: nuevoOrden });
+
+      for (const item of cambios) {
+        const { error } = await db
+          .from('resultados')
+          .update({ orden_salida: item.orden_salida })
+          .eq('id', item.id);
+
+        if (error) {
+          alert('Error al actualizar el orden de salida: ' + error.message);
+          return;
+        }
       }
 
       await cargarDatos();
