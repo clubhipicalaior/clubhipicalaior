@@ -770,13 +770,7 @@
       }
 
       const rActual = registros.find(item => String(item.id) === String(id));
-      const yaMarcadoFuera = esEstadoFuera(rActual?.estado);
-
-      const estadoEfectivo = (normalizarEstado(estadoNuevo) === 'finalizado' && yaMarcadoFuera)
-        ? rActual.estado
-        : estadoNuevo;
-
-      const estadoEfectivoNorm = normalizarEstado(estadoEfectivo);
+      const estadoNuevoNorm = normalizarEstado(estadoNuevo);
       const ordenSalida = parseInt(document.getElementById('input-orden-salida').value, 10);
       const ordenFinal = !Number.isNaN(ordenSalida) && ordenSalida > 0
         ? ordenSalida
@@ -784,7 +778,7 @@
       const tiempo = parseFloat(document.getElementById('input-tiempo').value) || 0;
       const tc = parseFloat(document.getElementById('input-tc').value) || 75;
       const fueraConcurso = document.getElementById('check-fuera-concurso').checked;
-      const esNp = estadoEfectivoNorm === 'np';
+      const esNp = estadoNuevoNorm === 'np';
 
       const { error } = await db.from('resultados').update({
         orden_salida: ordenFinal,
@@ -793,18 +787,18 @@
         puntos: esNp ? 0 : (ptsObstaculosActual + ptsTiempoActual),
         tiempo: esNp ? 0 : tiempo,
         tiempo_concedido: tc,
-        estado: estadoEfectivo,
+        estado: estadoNuevo,
         fuera_de_concurso: fueraConcurso
       }).eq('id', id);
 
       if (error) {
-        alert('Error al guardar estado "' + estadoEfectivo + '": ' + error.message);
+        alert('Error al guardar estado "' + estadoNuevo + '": ' + error.message);
         return;
       }
 
       await cargarDatos();
 
-      if (estadoEfectivoNorm === 'finalizado' || esEstadoFuera(estadoEfectivo)) {
+      if (estadoNuevoNorm === 'finalizado' || esEstadoFuera(estadoNuevo)) {
         const ordenadosPrueba = [...obtenerRegistrosFiltrados()].sort((a, b) => {
           const diff = Number(a.orden_salida || 0) - Number(b.orden_salida || 0);
           return diff !== 0 ? diff : Number(a.id) - Number(b.id);
